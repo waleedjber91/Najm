@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -58,12 +59,27 @@ public sealed class NajmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var factory = WithWebHostBuilder(builder =>
         {
+            // Tests move the fake clock across days; keep tokens issued on this host valid meanwhile.
+            builder.UseSetting("Identity:Jwt:AccessTokenLifetime", "30.00:00:00");
             foreach (var (key, value) in settings)
             {
                 builder.UseSetting(key, value);
             }
 
-            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(clock));
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<TimeProvider>(clock);
+                // Token lifetimes are checked against the fake clock too, so users can sign in on this host.
+                services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
+                    options.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, _) =>
+                    {
+                        // Accept tokens valid under the fake clock (issued by this host) or the real clock
+                        // (issued by the main host, e.g. the bootstrap admin, whose OTPs must stay real-time).
+                        bool ValidAt(DateTime now) =>
+                            (notBefore is null || notBefore <= now.AddSeconds(30)) && (expires is null || expires > now);
+                        return ValidAt(clock.GetUtcNow().UtcDateTime) || ValidAt(DateTime.UtcNow);
+                    });
+            });
         });
         return (factory, clock);
     }

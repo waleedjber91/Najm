@@ -114,7 +114,7 @@ function ShiftsPanel({ employee }: { employee: Employee }) {
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: [base] });
       notifySaved();
-      notifyImpact(result.affectedReservations);
+      notifyImpact(result);
     },
     onError: notifyError,
   });
@@ -220,10 +220,10 @@ function ShiftForm({ base, item, date, onClose }: { base: string; item: Shift | 
       const endDay = end <= start ? dayjs(day).add(1, 'day').format('YYYY-MM-DD') : day!;
       const body = { startsAt, endsAt: businessIso(endDay, end), notes: notes || null };
       if (item) {
-        return (await api.put<WithImpact>(`${base}/${item.id}`, body)).affectedReservations;
+        return await api.put<WithImpact>(`${base}/${item.id}`, body);
       }
       await api.post(base, body);
-      return 0;
+      return null;
     },
     onSuccess: async (affected) => {
       await queryClient.invalidateQueries({ queryKey: [base] });
@@ -350,7 +350,7 @@ function UnavailabilityForm({ base, onClose }: { base: string; onClose: () => vo
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: [base] });
       notifySaved();
-      notifyImpact(result.affectedReservations);
+      notifyImpact(result);
       onClose();
     },
     onError: notifyError,

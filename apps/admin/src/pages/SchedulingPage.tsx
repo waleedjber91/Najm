@@ -104,6 +104,9 @@ function SettingsForm({ initial }: { initial: SchedulingSettings }) {
             </Grid.Col>
             <Grid.Col span={{ base: 12, sm: 4 }}>{number('minimumLeadTimeMinutes', t('scheduling.leadTime'), { step: 15 })}</Grid.Col>
             <Grid.Col span={{ base: 12, sm: 4 }}>{number('bookingHorizonDays', t('scheduling.horizon'), { min: 1 })}</Grid.Col>
+            <Grid.Col span={{ base: 12, sm: 4 }}>
+              {number('customerChangeCutoffMinutes', t('scheduling.cutoff'), { description: t('scheduling.cutoffHint'), max: 2880, step: 30 })}
+            </Grid.Col>
           </Grid>
         </Card>
 

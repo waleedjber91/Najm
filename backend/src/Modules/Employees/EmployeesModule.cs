@@ -9,13 +9,14 @@ namespace Najm.Modules.Employees;
 
 public static class EmployeesModule
 {
-    /// <remarks>Requires an <see cref="IEmployeeCommitments"/> implementation (registered by the Scheduling module).</remarks>
+    /// <remarks>Requires an <see cref="IRosterChangeHandler"/> implementation (registered by the Bookings module).</remarks>
     public static IHostApplicationBuilder AddEmployeesModule(this IHostApplicationBuilder builder)
     {
         builder.Services.AddSingleton<IModuleModelConfiguration, EmployeesModelConfiguration>();
         builder.Services.AddScoped<EmployeeAdminService>();
         builder.Services.AddScoped<ShiftService>();
         builder.Services.AddScoped<IEmployeeRoster, EmployeeRoster>();
+        builder.Services.AddScoped<IEmployeeDirectory, EmployeeDirectory>();
         return builder;
     }
 }

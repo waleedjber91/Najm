@@ -113,14 +113,13 @@ export function EmployeeForm({ item, onClose }: { item: Employee | null; onClose
     mutationFn: async (values: EmployeeValues) => {
       if (!item) {
         await api.post(endpoint, { mobile: values.mobile, employeeCode: values.employeeCode, fullName: values.fullName });
-        return 0;
+        return null;
       }
-      const result = await api.put<WithImpact>(`${endpoint}/${item.id}`, {
+      return await api.put<WithImpact>(`${endpoint}/${item.id}`, {
         employeeCode: values.employeeCode,
         fullName: values.fullName,
         isActive: values.isActive,
       });
-      return result.affectedReservations;
     },
     onSuccess: async (affected) => {
       await queryClient.invalidateQueries({ queryKey: [endpoint] });

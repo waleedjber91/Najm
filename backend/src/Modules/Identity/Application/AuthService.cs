@@ -1,3 +1,4 @@
+using Npgsql;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -148,6 +149,12 @@ public sealed partial class AuthService(
         catch (DbUpdateConcurrencyException)
         {
             // Another request consumed or exhausted this challenge first.
+            return IdentityErrors.OtpInvalid;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "ix_users_mobile_number" })
+        {
+            // A concurrent verification of the same challenge created the user first (EF may write the user
+            // before the challenge update, so this can surface instead of the concurrency conflict).
             return IdentityErrors.OtpInvalid;
         }
 

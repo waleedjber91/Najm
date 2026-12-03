@@ -10,16 +10,42 @@ namespace Najm.Modules.Employees.Application;
 
 public sealed record EmployeeInput(string? EmployeeCode, string? FullName, bool IsActive = true);
 
-/// <summary>
-/// Result of an admin change plus how many already-reserved jobs it leaves without a valid employee window.
-/// Those jobs must be reassigned or flagged (handled with the Bookings module).
-/// </summary>
-public sealed record WithImpact<T>(T Item, int AffectedReservations);
+/// <summary>Result of an admin roster change plus what happened to the employee's booked jobs it affected.</summary>
+public sealed record WithImpact<T>(T Item, RosterImpact Impact);
+
+/// <summary>Reasons recorded on bookings moved or flagged because of a roster change.</summary>
+public static class RosterChangeReasons
+{
+    public const string ShiftChanged = "shift_changed";
+    public const string ShiftCancelled = "shift_cancelled";
+    public const string Unavailable = "employee_unavailable";
+    public const string Deactivated = "employee_deactivated";
+}
+
+internal static class RosterChanges
+{
+    /// <summary>
+    /// Saves the roster change and re-plans affected jobs in one transaction, so a failure leaves neither half applied.
+    /// </summary>
+    public static async Task<RosterImpact> SaveAndReplanAsync(
+        NajmDbContext db, IRosterChangeHandler handler, Guid employeeId, TimeRange range, string reason, CancellationToken ct)
+    {
+        await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
+        await db.SaveChangesAsync(ct);
+        var impact = await handler.EmployeeRosterChangedAsync(employeeId, range, reason, ct);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(ct);
+        }
+
+        return impact;
+    }
+}
 
 public sealed partial class EmployeeAdminService(
     NajmDbContext db,
     IStaffAccounts staffAccounts,
-    IEmployeeCommitments commitments,
+    IRosterChangeHandler rosterChanges,
     TimeProvider clock)
 {
     public Task<List<Employee>> ListAsync(CancellationToken ct) =>
@@ -68,20 +94,23 @@ public sealed partial class EmployeeAdminService(
         }
 
         var now = clock.GetUtcNow();
-        var affected = 0;
+        var deactivating = employee.IsActive && !input.IsActive;
         if (employee.IsActive != input.IsActive)
         {
             await staffAccounts.SetActiveAsync(employee.UserId, input.IsActive, ct);
-            if (!input.IsActive)
-            {
-                affected = (await commitments.ActiveReservationsAsync(employee.Id, new TimeRange(now, DateTimeOffset.MaxValue), ct)).Count;
-            }
         }
 
         var (code, name) = fields.Value;
         employee.Update(code, name, input.IsActive, now);
-        await db.SaveChangesAsync(ct);
-        return new WithImpact<Employee>(employee, affected);
+        if (!deactivating)
+        {
+            await db.SaveChangesAsync(ct);
+            return new WithImpact<Employee>(employee, RosterImpact.None);
+        }
+
+        var impact = await RosterChanges.SaveAndReplanAsync(
+            db, rosterChanges, employee.Id, new TimeRange(now, DateTimeOffset.MaxValue), RosterChangeReasons.Deactivated, ct);
+        return new WithImpact<Employee>(employee, impact);
     }
 
     private async Task<Result<(string Code, string Name)>> ValidateAsync(Guid? id, EmployeeInput input, CancellationToken ct)

@@ -11,7 +11,7 @@ public sealed record ShiftInput(DateTimeOffset StartsAt, DateTimeOffset EndsAt, 
 public sealed record UnavailabilityInput(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Reason);
 
 /// <summary>Admin management of individual shifts and unavailability periods.</summary>
-public sealed class ShiftService(NajmDbContext db, IEmployeeCommitments commitments, TimeProvider clock)
+public sealed class ShiftService(NajmDbContext db, IRosterChangeHandler rosterChanges, TimeProvider clock)
 {
     public async Task<Result<List<EmployeeShift>>> ListShiftsAsync(Guid employeeId, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct)
     {
@@ -69,13 +69,11 @@ public sealed class ShiftService(NajmDbContext db, IEmployeeCommitments commitme
             return error;
         }
 
-        // Jobs inside the old shift that no longer fit in the new one.
-        var reserved = await commitments.ActiveReservationsAsync(employeeId, shift.Time, ct);
-        var affected = reserved.Count(r => !time.Contains(r));
-
+        // Jobs inside the old shift may no longer fit in the new one.
+        var oldTime = shift.Time;
         shift.Update(time, Clean(input.Notes), clock.GetUtcNow());
-        await db.SaveChangesAsync(ct);
-        return new WithImpact<EmployeeShift>(shift, affected);
+        var impact = await RosterChanges.SaveAndReplanAsync(db, rosterChanges, employeeId, oldTime, RosterChangeReasons.ShiftChanged, ct);
+        return new WithImpact<EmployeeShift>(shift, impact);
     }
 
     public async Task<Result<WithImpact<EmployeeShift>>> CancelShiftAsync(Guid employeeId, Guid shiftId, CancellationToken ct)
@@ -86,10 +84,9 @@ public sealed class ShiftService(NajmDbContext db, IEmployeeCommitments commitme
             return EmployeeErrors.ShiftNotFound;
         }
 
-        var affected = (await commitments.ActiveReservationsAsync(employeeId, shift.Time, ct)).Count;
         shift.Cancel(clock.GetUtcNow());
-        await db.SaveChangesAsync(ct);
-        return new WithImpact<EmployeeShift>(shift, affected);
+        var impact = await RosterChanges.SaveAndReplanAsync(db, rosterChanges, employeeId, shift.Time, RosterChangeReasons.ShiftCancelled, ct);
+        return new WithImpact<EmployeeShift>(shift, impact);
     }
 
     public async Task<Result<List<EmployeeUnavailability>>> ListUnavailabilityAsync(Guid employeeId, CancellationToken ct)
@@ -120,11 +117,10 @@ public sealed class ShiftService(NajmDbContext db, IEmployeeCommitments commitme
             return EmployeeErrors.UnavailabilityInvalid;
         }
 
-        var affected = (await commitments.ActiveReservationsAsync(employeeId, time, ct)).Count;
         var period = EmployeeUnavailability.Create(employeeId, time, reason, actorUserId, clock.GetUtcNow());
         db.Add(period);
-        await db.SaveChangesAsync(ct);
-        return new WithImpact<EmployeeUnavailability>(period, affected);
+        var impact = await RosterChanges.SaveAndReplanAsync(db, rosterChanges, employeeId, time, RosterChangeReasons.Unavailable, ct);
+        return new WithImpact<EmployeeUnavailability>(period, impact);
     }
 
     public async Task<Result> RemoveUnavailabilityAsync(Guid employeeId, Guid id, CancellationToken ct)

@@ -25,6 +25,11 @@ public static class CustomerErrors
         "customers.language_unsupported",
         ErrorType.Validation,
         new("Language must be 'ar' or 'en'.", "يجب أن تكون اللغة 'ar' أو 'en'."));
+
+    public static readonly Error CustomerNotFound = new(
+        "customers.not_found",
+        ErrorType.NotFound,
+        new("The customer was not found.", "العميل غير موجود."));
 }
 
 /// <summary>Partial update: <c>null</c> leaves a field unchanged; an empty string clears name/email.</summary>

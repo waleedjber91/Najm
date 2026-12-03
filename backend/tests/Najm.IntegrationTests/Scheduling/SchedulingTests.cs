@@ -379,28 +379,6 @@ public sealed class SchedulingTests(NajmApiFactory factory) : IAsyncLifetime
         Assert.Equal(new[] { 10, 11, 12 }, await SlotHoursAsync(setup));
     }
 
-    [Fact]
-    public async Task Roster_changes_report_affected_reservations()
-    {
-        var setup = await CreateSetupAsync();
-        var (employee, _) = await CreateEmployeeAsync();
-        var shift = await AddShiftAsync(employee, 10, 20);
-        Assert.NotNull((await ReserveAsync(setup, 11)).Reservation);
-
-        var unavailable = await _admin.CreateAsync(
-            $"/api/v1/admin/employees/{employee}/unavailability", new { startsAt = At(10, 30), endsAt = At(12), reason = "Car service" });
-        Assert.Equal(1, unavailable.GetProperty("affectedReservations").GetInt32());
-
-        var moved = await _admin.PutAsJsonAsync($"/api/v1/admin/employees/{employee}/shifts/{shift}", new { startsAt = At(13), endsAt = At(20) });
-        Assert.Equal(1, (await moved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("affectedReservations").GetInt32());
-
-        var deactivated = await _admin.PutAsJsonAsync($"/api/v1/admin/employees/{employee}", new { employeeCode = "T-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), fullName = "Gone", isActive = false });
-        var body = await deactivated.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal(1, body.GetProperty("affectedReservations").GetInt32());
-        Assert.False(body.GetProperty("employee").GetProperty("isActive").GetBoolean());
-        Assert.Empty(await SlotHoursAsync(setup));
-    }
-
     // ---- settings ----
 
     [Fact]

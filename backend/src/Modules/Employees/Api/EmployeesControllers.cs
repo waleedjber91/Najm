@@ -18,20 +18,24 @@ public sealed record UpdateEmployeeBody(string? EmployeeCode, string? FullName, 
 
 public sealed record EmployeeResponse(Guid Id, Guid UserId, string EmployeeCode, string FullName, string Mobile, bool IsActive);
 
-/// <summary><c>affectedReservations</c>: already-reserved jobs that no longer fit and must be reassigned.</summary>
-public sealed record EmployeeUpdateResponse(EmployeeResponse Employee, int AffectedReservations);
+/// <summary>
+/// Roster-change responses report booked jobs the change affected: <c>affectedReservations</c> no longer fit this
+/// employee; of those, <c>reassigned</c> moved automatically to another employee and <c>needsAttention</c> are
+/// flagged for an admin.
+/// </summary>
+public sealed record EmployeeUpdateResponse(EmployeeResponse Employee, int AffectedReservations, int Reassigned, int NeedsAttention);
 
 public sealed record ShiftBody(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Notes);
 
 public sealed record ShiftResponse(Guid Id, Guid EmployeeId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Notes);
 
-public sealed record ShiftChangeResponse(ShiftResponse Shift, int AffectedReservations);
+public sealed record ShiftChangeResponse(ShiftResponse Shift, int AffectedReservations, int Reassigned, int NeedsAttention);
 
 public sealed record UnavailabilityBody(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string? Reason);
 
 public sealed record UnavailabilityResponse(Guid Id, Guid EmployeeId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Reason);
 
-public sealed record UnavailabilityChangeResponse(UnavailabilityResponse Unavailability, int AffectedReservations);
+public sealed record UnavailabilityChangeResponse(UnavailabilityResponse Unavailability, int AffectedReservations, int Reassigned, int NeedsAttention);
 
 internal static class EmployeeMapping
 {
@@ -88,7 +92,7 @@ public sealed class AdminEmployeesController(EmployeeAdminService employees) : A
     {
         var result = await employees.UpdateAsync(id, new EmployeeInput(body.EmployeeCode, body.FullName, body.IsActive), ct);
         return result.IsSuccess
-            ? Ok(new EmployeeUpdateResponse(result.Value.Item.ToResponse(), result.Value.AffectedReservations))
+            ? Ok(new EmployeeUpdateResponse(result.Value.Item.ToResponse(), result.Value.Impact.Affected, result.Value.Impact.Reassigned, result.Value.Impact.NeedsAttention))
             : Failure(result.Error);
     }
 }
@@ -131,7 +135,7 @@ public sealed class AdminShiftsController(ShiftService shifts, BusinessTime time
     {
         var result = await shifts.UpdateShiftAsync(employeeId, shiftId, new ShiftInput(body.StartsAt, body.EndsAt, body.Notes), ct);
         return result.IsSuccess
-            ? Ok(new ShiftChangeResponse(result.Value.Item.ToResponse(time), result.Value.AffectedReservations))
+            ? Ok(new ShiftChangeResponse(result.Value.Item.ToResponse(time), result.Value.Impact.Affected, result.Value.Impact.Reassigned, result.Value.Impact.NeedsAttention))
             : Failure(result.Error);
     }
 
@@ -143,7 +147,7 @@ public sealed class AdminShiftsController(ShiftService shifts, BusinessTime time
     {
         var result = await shifts.CancelShiftAsync(employeeId, shiftId, ct);
         return result.IsSuccess
-            ? Ok(new ShiftChangeResponse(result.Value.Item.ToResponse(time), result.Value.AffectedReservations))
+            ? Ok(new ShiftChangeResponse(result.Value.Item.ToResponse(time), result.Value.Impact.Affected, result.Value.Impact.Reassigned, result.Value.Impact.NeedsAttention))
             : Failure(result.Error);
     }
 }
@@ -172,7 +176,7 @@ public sealed class AdminUnavailabilityController(ShiftService shifts, BusinessT
         return result.IsSuccess
             ? Created(
                 $"/api/v1/admin/employees/{employeeId}/unavailability/{result.Value.Item.Id}",
-                new UnavailabilityChangeResponse(result.Value.Item.ToResponse(time), result.Value.AffectedReservations))
+                new UnavailabilityChangeResponse(result.Value.Item.ToResponse(time), result.Value.Impact.Affected, result.Value.Impact.Reassigned, result.Value.Impact.NeedsAttention))
             : Failure(result.Error);
     }
 

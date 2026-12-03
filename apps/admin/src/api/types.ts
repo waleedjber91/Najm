@@ -135,6 +135,7 @@ export interface SchedulingSettings {
   roadDistanceFactor: number;
   minimumTravelMinutes: number;
   maximumTravelMinutes: number;
+  customerChangeCutoffMinutes: number;
 }
 
 export interface Closure {
@@ -153,7 +154,166 @@ export interface Availability {
   slots: { startsAt: string; endsAt: string }[];
 }
 
-/** Responses of roster changes report jobs that no longer fit (reassignment comes with bookings). */
+/** Roster changes report bookings that no longer fit: moved to another employee, or flagged for an admin. */
 export interface WithImpact {
   affectedReservations: number;
+  reassigned: number;
+  needsAttention: number;
+}
+
+// ---- customers ----
+
+export interface NamedRef {
+  id: Guid;
+  name: string;
+}
+
+export interface CustomerSummary {
+  id: Guid;
+  mobile: string;
+  fullName: string | null;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface CustomerVehicle {
+  id: Guid;
+  vehicleCategory: NamedRef;
+  make: NamedRef;
+  model: NamedRef;
+  color: NamedRef;
+  year: number;
+  plateNumber: string;
+  isDefault: boolean;
+}
+
+export interface CustomerAddress {
+  id: Guid;
+  label: string;
+  latitude: number;
+  longitude: number;
+  street: string | null;
+  buildingNumber: string | null;
+  floor: string | null;
+  apartment: string | null;
+  landmark: string | null;
+  accessInstructions: string | null;
+  gateCode: string | null;
+  parkingDetails: string | null;
+  isDefault: boolean;
+}
+
+export interface CustomerDetail extends CustomerSummary {
+  preferredLanguage: string;
+  vehicles: CustomerVehicle[];
+  addresses: CustomerAddress[];
+}
+
+// ---- bookings ----
+
+export type BookingStatus = 'Confirmed' | 'OnTheWay' | 'Arrived' | 'ServiceStarted' | 'Completed' | 'Cancelled' | 'CustomerUnavailable';
+export const bookingStatuses: BookingStatus[] = ['Confirmed', 'OnTheWay', 'Arrived', 'ServiceStarted', 'Completed', 'Cancelled', 'CustomerUnavailable'];
+export type ActorRole = 'System' | 'Customer' | 'Admin' | 'Employee';
+export type AssignmentChangeKind = 'Assigned' | 'Reassigned' | 'Rescheduled' | 'Flagged' | 'Released';
+
+export interface PersonRef {
+  id: Guid;
+  name: string | null;
+  mobile: string | null;
+}
+
+export interface EmployeeRef {
+  id: Guid;
+  code: string;
+  name: string;
+}
+
+export interface Booking {
+  id: Guid;
+  reference: string;
+  groupId: Guid;
+  status: BookingStatus;
+  paymentStatus: 'Unpaid' | 'Paid';
+  startsAt: string;
+  endsAt: string;
+  durationMinutes: number;
+  totalPrice: number;
+  vehicle: { id: Guid; plateNumber: string; year: number; category: string; make: string; model: string; color: string };
+  location: {
+    latitude: number;
+    longitude: number;
+    serviceAreaId: Guid;
+    serviceArea: string;
+    addressId: Guid | null;
+    label: string | null;
+    street: string | null;
+    buildingNumber: string | null;
+    floor: string | null;
+    apartment: string | null;
+    landmark: string | null;
+    accessInstructions: string | null;
+    gateCode: string | null;
+    parkingDetails: string | null;
+    notes: string | null;
+  };
+  lines: { kind: 'Package' | 'Extra'; itemId: Guid; name: string; price: number; durationMinutes: number }[];
+  notes: string | null;
+  canChange: boolean;
+  changeDeadline: string;
+  createdAt: string;
+  cancelledAt: string | null;
+}
+
+export interface AdminBookingListItem {
+  id: Guid;
+  reference: string;
+  groupId: Guid;
+  startsAt: string;
+  endsAt: string;
+  status: BookingStatus;
+  paymentStatus: 'Unpaid' | 'Paid';
+  customer: PersonRef;
+  plateNumber: string;
+  vehicle: string;
+  serviceArea: string;
+  package: string;
+  totalPrice: number;
+  employee: EmployeeRef | null;
+  needsAttention: boolean;
+  attentionReason: string | null;
+}
+
+export interface AdminBooking {
+  booking: Booking;
+  customer: PersonRef;
+  employee: EmployeeRef | null;
+  needsAttention: boolean;
+  attentionReason: string | null;
+  cancellationReason: string | null;
+  statusHistory: { from: BookingStatus | null; to: BookingStatus; actorRole: ActorRole; actorUserId: Guid | null; reason: string | null; at: string }[];
+  assignmentHistory: {
+    kind: AssignmentChangeKind;
+    fromEmployee: EmployeeRef | null;
+    toEmployee: EmployeeRef | null;
+    fromStartsAt: string | null;
+    toStartsAt: string | null;
+    actorRole: ActorRole;
+    actorUserId: Guid | null;
+    reason: string | null;
+    at: string;
+  }[];
+}
+
+export interface AdminBookingPage {
+  items: AdminBookingListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface BookingSummary {
+  date: string;
+  total: number;
+  byStatus: Partial<Record<BookingStatus, number>>;
+  needsAttention: number;
 }

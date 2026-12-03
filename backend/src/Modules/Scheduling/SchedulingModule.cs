@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Najm.BuildingBlocks.Infrastructure.Persistence;
-using Najm.Modules.Employees.Contracts;
 using Najm.Modules.Scheduling.Application;
 using Najm.Modules.Scheduling.Contracts;
 using Najm.Modules.Scheduling.Infrastructure;
@@ -19,7 +18,7 @@ public static class SchedulingModule
         services.AddScoped<AvailabilityService>();
         services.AddScoped<Scheduler>();
         services.AddScoped<IScheduler>(sp => sp.GetRequiredService<Scheduler>());
-        services.AddScoped<IEmployeeCommitments>(sp => sp.GetRequiredService<Scheduler>());
+        services.AddScoped<ISchedulingPolicy>(sp => sp.GetRequiredService<Scheduler>());
         services.AddHostedService<SchedulingSettingsInitializer>();
         return builder;
     }

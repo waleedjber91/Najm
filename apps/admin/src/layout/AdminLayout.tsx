@@ -2,6 +2,7 @@ import { AppShell, Burger, Button, Group, NavLink, ScrollArea, Text, Title } fro
 import { useDisclosure } from '@mantine/hooks';
 import {
   IconCalendarCog,
+  IconCalendarEvent,
   IconCalendarSearch,
   IconCar,
   IconCategory,
@@ -12,6 +13,7 @@ import {
   IconPalette,
   IconPlus,
   IconTag,
+  IconUserCircle,
   IconUsers,
 } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
@@ -47,6 +49,8 @@ export function AdminLayout() {
       title: t('nav.operations'),
       items: [
         { to: '/', label: t('nav.dashboard'), icon: <IconLayoutDashboard size={18} /> },
+        { to: '/bookings', label: t('nav.bookings'), icon: <IconCalendarEvent size={18} /> },
+        { to: '/customers', label: t('nav.customers'), icon: <IconUserCircle size={18} /> },
         { to: '/employees', label: t('nav.employees'), icon: <IconUsers size={18} /> },
         { to: '/availability', label: t('nav.availability'), icon: <IconCalendarSearch size={18} /> },
         { to: '/scheduling', label: t('nav.scheduling'), icon: <IconCalendarCog size={18} /> },

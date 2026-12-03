@@ -32,7 +32,8 @@ public sealed record SchedulingSettingsBody(
     double AverageSpeedKmh,
     double RoadDistanceFactor,
     int MinimumTravelMinutes,
-    int MaximumTravelMinutes);
+    int MaximumTravelMinutes,
+    int CustomerChangeCutoffMinutes = 120);
 
 public sealed record ClosureBody(DateOnly StartDate, DateOnly EndDate, string? Reason);
 
@@ -109,7 +110,8 @@ public sealed class AdminSchedulingController(SchedulingSettingsService settings
             body.SlotIntervalMinutes,
             body.MinimumLeadTimeMinutes,
             body.BookingHorizonDays,
-            new TravelRules(body.BufferMinutes, body.AverageSpeedKmh, body.RoadDistanceFactor, body.MinimumTravelMinutes, body.MaximumTravelMinutes));
+            new TravelRules(body.BufferMinutes, body.AverageSpeedKmh, body.RoadDistanceFactor, body.MinimumTravelMinutes, body.MaximumTravelMinutes),
+            body.CustomerChangeCutoffMinutes);
         var result = await settings.UpdateAsync(values, ct);
         return result.IsSuccess ? Ok(ToBody(result.Value)) : Failure(result.Error);
     }
@@ -152,7 +154,8 @@ public sealed class AdminSchedulingController(SchedulingSettingsService settings
         s.AverageSpeedKmh,
         s.RoadDistanceFactor,
         s.MinimumTravelMinutes,
-        s.MaximumTravelMinutes);
+        s.MaximumTravelMinutes,
+        s.CustomerChangeCutoffMinutes);
 
     private static string Format(TimeOnly value) => value.ToString("HH:mm", CultureInfo.InvariantCulture);
 

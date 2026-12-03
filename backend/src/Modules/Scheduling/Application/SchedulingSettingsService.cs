@@ -77,6 +77,7 @@ public sealed class SchedulingSettingsService(NajmDbContext db, TimeProvider clo
                && v.SlotIntervalMinutes is >= 5 and <= 240
                && v.MinimumLeadTimeMinutes is >= 0 and <= 1440
                && v.BookingHorizonDays is >= 1 and <= 60
+               && v.CustomerChangeCutoffMinutes is >= 0 and <= 2880
                && t.BufferMinutes is >= 0 and <= 120
                && t.AverageSpeedKmh is >= 5 and <= 120
                && t.RoadDistanceFactor is >= 1 and <= 3

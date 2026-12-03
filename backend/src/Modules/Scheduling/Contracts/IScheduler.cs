@@ -28,4 +28,17 @@ public interface IScheduler
 
     /// <summary>Frees the capacity (cancellation, reschedule). Idempotent.</summary>
     Task ReleaseAsync(Guid reservationId, CancellationToken ct);
+
+    /// <summary>
+    /// Takes the reservation lock for the caller's open transaction (held until it ends). Use it before reading
+    /// reservations in order to change several of them consistently (group bookings, reschedules, re-planning).
+    /// </summary>
+    Task AcquireLockAsync(CancellationToken ct);
+}
+
+/// <summary>Booking-policy settings owned by Scheduling and used by Bookings.</summary>
+public interface ISchedulingPolicy
+{
+    /// <summary>Customers may cancel or reschedule only while more than this remains before the appointment.</summary>
+    Task<TimeSpan> CustomerChangeCutoffAsync(CancellationToken ct);
 }

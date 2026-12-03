@@ -42,6 +42,9 @@ public sealed class SchedulingSettings
 
     public int MaximumTravelMinutes { get; private set; }
 
+    /// <summary>Customers may cancel/reschedule in the app only while more than this remains before the appointment.</summary>
+    public int CustomerChangeCutoffMinutes { get; private set; }
+
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public TravelRules Travel => new(BufferMinutes, AverageSpeedKmh, RoadDistanceFactor, MinimumTravelMinutes, MaximumTravelMinutes);
@@ -61,6 +64,7 @@ public sealed class SchedulingSettings
         RoadDistanceFactor = 1.4,
         MinimumTravelMinutes = 5,
         MaximumTravelMinutes = 45,
+        CustomerChangeCutoffMinutes = 120,
         UpdatedAt = now,
     };
 
@@ -75,6 +79,7 @@ public sealed class SchedulingSettings
         RoadDistanceFactor = values.Travel.RoadDistanceFactor;
         MinimumTravelMinutes = values.Travel.MinimumTravelMinutes;
         MaximumTravelMinutes = values.Travel.MaximumTravelMinutes;
+        CustomerChangeCutoffMinutes = values.CustomerChangeCutoffMinutes;
         UpdatedAt = now;
     }
 }
@@ -84,7 +89,8 @@ public sealed record SchedulingSettingsValues(
     int SlotIntervalMinutes,
     int MinimumLeadTimeMinutes,
     int BookingHorizonDays,
-    TravelRules Travel);
+    TravelRules Travel,
+    int CustomerChangeCutoffMinutes = 120);
 
 /// <summary>Whole local dates when no bookings are offered (holidays, exceptional closures).</summary>
 public sealed class BusinessClosure

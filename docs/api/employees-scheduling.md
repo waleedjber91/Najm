@@ -11,7 +11,7 @@ local business dates.
 `GET /availability?date=&latitude=&longitude=&vehicleCategoryId=&packageId=[&extraIds=…&extraIds=…]`
 
 Returns the appointment start times that can be staffed **right now** for this location and service. Slots are
-advisory: the booking request (Phase 4) checks them again and may answer `409 scheduling.slot_unavailable`.
+advisory: the booking request checks them again and may answer `409 bookings.slot_unavailable` (see [bookings.md](bookings.md)).
 
 ```json
 {
@@ -74,13 +74,18 @@ creates the employee.
 | `GET /admin/employees` | |
 | `GET /admin/employees/{id}` | |
 | `POST /admin/employees` | `{ mobile, employeeCode, fullName }` → 201. `409 identity.mobile_in_use`, `409 employees.code_duplicate` |
-| `PUT /admin/employees/{id}` | `{ employeeCode, fullName, isActive }` → `{ employee, affectedReservations }` |
+| `PUT /admin/employees/{id}` | `{ employeeCode, fullName, isActive }` → `{ employee, affectedReservations, reassigned, needsAttention }` |
 
 The employee code is up to 20 letters, digits or dashes, and is stored upper-case. Setting `isActive: false`
 blocks sign-in and new assignments.
 
-`affectedReservations` counts future jobs that now need a different employee. Reassignment arrives with
-bookings in Phase 4.
+Roster changes (editing or cancelling a shift, adding unavailability, deactivating) re-plan the employee's
+upcoming bookings in the same transaction:
+
+- `affectedReservations`: bookings that no longer fit this employee.
+- `reassigned`: of those, how many were moved automatically to another employee at the same time.
+- `needsAttention`: how many nobody else could take. They keep their time, lose their employee and are flagged
+  for an admin (`GET /admin/bookings?needsAttention=true`; see [bookings.md](bookings.md)).
 
 ### Shifts
 
@@ -91,8 +96,8 @@ overlap the same employee's other shifts. Adjacent shifts are allowed.
 |---|---|
 | `GET /admin/employees/{id}/shifts?from=&to=` | |
 | `POST /admin/employees/{id}/shifts` | `{ startsAt, endsAt, notes? }` → 201. `400 employees.shift_invalid`, `409 employees.shift_overlap`, `400 employees.inactive` |
-| `PUT /admin/employees/{id}/shifts/{shiftId}` | Same body → `{ shift, affectedReservations }` |
-| `DELETE /admin/employees/{id}/shifts/{shiftId}` | Cancels → `{ shift, affectedReservations }` |
+| `PUT /admin/employees/{id}/shifts/{shiftId}` | Same body → `{ shift, affectedReservations, reassigned, needsAttention }` |
+| `DELETE /admin/employees/{id}/shifts/{shiftId}` | Cancels → `{ shift, affectedReservations, reassigned, needsAttention }` |
 
 ### Unavailability
 
@@ -102,7 +107,7 @@ immediately.
 | Endpoint | Notes |
 |---|---|
 | `GET /admin/employees/{id}/unavailability` | |
-| `POST /admin/employees/{id}/unavailability` | `{ startsAt, endsAt, reason }` → 201 `{ unavailability, affectedReservations }`. Max 90 days |
+| `POST /admin/employees/{id}/unavailability` | `{ startsAt, endsAt, reason }` → 201 `{ unavailability, affectedReservations, reassigned, needsAttention }`. Max 90 days |
 | `DELETE /admin/employees/{id}/unavailability/{unavailabilityId}` | 204 |
 
 ## Admin: scheduling settings
@@ -121,9 +126,13 @@ The same settings apply to every service area.
   "averageSpeedKmh": 25,
   "roadDistanceFactor": 1.4,
   "minimumTravelMinutes": 5,
-  "maximumTravelMinutes": 45
+  "maximumTravelMinutes": 45,
+  "customerChangeCutoffMinutes": 120
 }
 ```
+
+`customerChangeCutoffMinutes` (0–2880) is how long before the start a customer can still cancel or
+reschedule in the app. Admins are not bound by it.
 
 `weeklyHours` must contain all 7 days, and each open day must close after it opens. Invalid input returns
 `400 scheduling.settings_invalid`.

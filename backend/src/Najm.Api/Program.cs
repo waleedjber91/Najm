@@ -11,6 +11,7 @@ using Najm.Modules.Coverage;
 using Najm.Modules.Customers;
 using Najm.Modules.Employees;
 using Najm.Modules.Identity;
+using Najm.Modules.Bookings;
 using Najm.Modules.Scheduling;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -27,6 +28,7 @@ builder.AddCoverageModule();
 builder.AddCustomersModule();
 builder.AddEmployeesModule();
 builder.AddSchedulingModule();
+builder.AddBookingsModule();
 
 builder.Services
     .AddControllers()
@@ -36,6 +38,7 @@ builder.Services
     .AddApplicationPart(typeof(CoverageModule).Assembly)
     .AddApplicationPart(typeof(EmployeesModule).Assembly)
     .AddApplicationPart(typeof(SchedulingModule).Assembly)
+    .AddApplicationPart(typeof(BookingsModule).Assembly)
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddProblemDetails();

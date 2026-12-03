@@ -12,12 +12,31 @@ public interface IEmployeeRoster
     Task<IReadOnlyList<EmployeeWorkingTime>> GetWorkingTimeAsync(TimeRange range, CancellationToken ct);
 }
 
-/// <summary>
-/// Implemented by Scheduling so Employees can report which reserved jobs an admin change affects
-/// (without Employees depending on Scheduling).
-/// </summary>
-public interface IEmployeeCommitments
+/// <summary>What a roster change did to already-booked jobs.</summary>
+/// <param name="Affected">Jobs of the employee that no longer fit their working time.</param>
+/// <param name="Reassigned">Of those, moved automatically to another employee.</param>
+/// <param name="NeedsAttention">Of those, left flagged for an admin (no replacement found).</param>
+public sealed record RosterImpact(int Affected, int Reassigned, int NeedsAttention)
 {
-    /// <summary>Active (not released) job reservations of the employee overlapping <paramref name="range"/>.</summary>
-    Task<IReadOnlyList<TimeRange>> ActiveReservationsAsync(Guid employeeId, TimeRange range, CancellationToken ct);
+    public static readonly RosterImpact None = new(0, 0, 0);
+}
+
+/// <summary>
+/// Implemented by Bookings so Employees can trigger re-planning without depending on it. Called inside the
+/// roster change's transaction, after the change is saved.
+/// </summary>
+public interface IRosterChangeHandler
+{
+    /// <summary>Re-plans the employee's booked jobs in <paramref name="range"/> that no longer fit their working time.</summary>
+    Task<RosterImpact> EmployeeRosterChangedAsync(Guid employeeId, TimeRange range, string reason, CancellationToken ct);
+}
+
+public sealed record EmployeeInfo(Guid Id, string EmployeeCode, string FullName, string MobileNumber, bool IsActive);
+
+/// <summary>Employee names and codes for other modules (booking lists).</summary>
+public interface IEmployeeDirectory
+{
+    Task<IReadOnlyDictionary<Guid, EmployeeInfo>> GetAsync(IReadOnlyCollection<Guid> employeeIds, CancellationToken ct);
+
+    Task<EmployeeInfo?> FindByUserAsync(Guid userId, CancellationToken ct);
 }

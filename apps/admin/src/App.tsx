@@ -11,12 +11,16 @@ import { useSession } from './auth/auth';
 import { brand } from './config/brand';
 import { AdminLayout } from './layout/AdminLayout';
 import { AvailabilityPage } from './pages/AvailabilityPage';
+import { BookingDetailPage } from './pages/BookingDetailPage';
+import { BookingsPage } from './pages/BookingsPage';
+import { CustomerDetailPage, CustomersPage } from './pages/CustomersPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EmployeeDetailPage } from './pages/EmployeeDetailPage';
 import { EmployeesPage } from './pages/EmployeesPage';
 import { ExtrasPage } from './pages/ExtrasPage';
 import { LoginPage } from './pages/LoginPage';
 import { LookupPage } from './pages/LookupPage';
+import { NewBookingPage } from './pages/NewBookingPage';
 import { PackagesPage } from './pages/PackagesPage';
 import { SchedulingPage } from './pages/SchedulingPage';
 import { ServiceAreasPage } from './pages/ServiceAreasPage';
@@ -55,6 +59,11 @@ const router = createBrowserRouter([
     element: <RequireAdmin />,
     children: [
       { index: true, element: <DashboardPage /> },
+      { path: 'bookings', element: <BookingsPage /> },
+      { path: 'bookings/new', element: <NewBookingPage /> },
+      { path: 'bookings/:id', element: <BookingDetailPage /> },
+      { path: 'customers', element: <CustomersPage /> },
+      { path: 'customers/:id', element: <CustomerDetailPage /> },
       { path: 'employees', element: <EmployeesPage /> },
       { path: 'employees/:id', element: <EmployeeDetailPage /> },
       { path: 'availability', element: <AvailabilityPage /> },

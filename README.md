@@ -76,7 +76,8 @@ shifts, scheduling settings) is under `/api/v1/admin/...`. Employees you create 
 
 API docs for app developers: [docs/api/identity.md](docs/api/identity.md) (sign-in, conventions) and
 [docs/api/catalog-coverage-customers.md](docs/api/catalog-coverage-customers.md) (catalog, coverage, vehicles, addresses) and
-[docs/api/employees-scheduling.md](docs/api/employees-scheduling.md) (employees, shifts, availability).
+[docs/api/employees-scheduling.md](docs/api/employees-scheduling.md) (employees, shifts, availability) and
+[docs/api/bookings.md](docs/api/bookings.md) (booking lifecycle, admin bookings and customers).
 
 ### Configuration and secrets
 

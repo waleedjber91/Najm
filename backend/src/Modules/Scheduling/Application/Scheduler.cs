@@ -4,7 +4,6 @@ using Najm.BuildingBlocks.Domain;
 using Najm.BuildingBlocks.Infrastructure.Persistence;
 using Najm.BuildingBlocks.Infrastructure.Time;
 using Najm.Modules.Coverage.Contracts;
-using Najm.Modules.Employees.Contracts;
 using Najm.Modules.Scheduling.Contracts;
 using Najm.Modules.Scheduling.Domain;
 using Npgsql;
@@ -23,7 +22,7 @@ public sealed class Scheduler(
     SchedulingSettingsService settingsService,
     PlanningService planning,
     BusinessTime time,
-    TimeProvider clock) : IScheduler, IEmployeeCommitments
+    TimeProvider clock) : IScheduler, ISchedulingPolicy
 {
     private const long ReservationLockKey = 0x4E414A4D; // "NAJM"
 
@@ -82,13 +81,18 @@ public sealed class Scheduler(
         }
     }
 
-    public async Task<IReadOnlyList<TimeRange>> ActiveReservationsAsync(Guid employeeId, TimeRange range, CancellationToken ct) =>
-        await db.Set<EmployeeReservation>().AsNoTracking()
-            .Where(r => r.EmployeeId == employeeId && r.ReleasedAt == null)
-            .Where(r => r.StartsAt < range.End && range.Start < r.EndsAt)
-            .OrderBy(r => r.StartsAt)
-            .Select(r => new TimeRange(r.StartsAt, r.EndsAt))
-            .ToListAsync(ct);
+    public async Task AcquireLockAsync(CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("The reservation lock must be taken inside a transaction.");
+        }
+
+        await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock({0})", [ReservationLockKey], ct);
+    }
+
+    public async Task<TimeSpan> CustomerChangeCutoffAsync(CancellationToken ct) =>
+        TimeSpan.FromMinutes((await settingsService.GetAsync(ct)).CustomerChangeCutoffMinutes);
 
     private async Task<Result<Reservation>> ReserveLockedAsync(ReservationRequest request, CancellationToken ct)
     {

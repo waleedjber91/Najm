@@ -45,6 +45,7 @@ public static class IdentityModule
         services.AddScoped<TokenIssuer>();
         services.AddScoped<AuthService>();
         services.AddScoped<Contracts.IStaffAccounts, StaffAccounts>();
+        services.AddScoped<Contracts.IUserDirectory, UserDirectory>();
         services.AddHostedService<AdminBootstrapper>();
 
         services

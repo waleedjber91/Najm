@@ -1,13 +1,14 @@
 import { Card, Group, List, SimpleGrid, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconCalendarEvent, IconCircleCheck, IconCircleDashed, IconMap2, IconPackage, IconUsers } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCalendarEvent, IconCircleCheck, IconCircleDashed, IconPackage, IconUsers } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api } from '../api/client';
-import type { Employee, Lookup, Package, ServiceArea } from '../api/types';
+import type { BookingSummary, Employee, Lookup, Package, ServiceArea } from '../api/types';
+import { businessToday } from '../lib/format';
 
-function Stat({ label, value, icon, to }: { label: string; value: ReactNode; icon: ReactNode; to?: string }) {
+function Stat({ label, value, icon, to, color }: { label: string; value: ReactNode; icon: ReactNode; to?: string; color?: string }) {
   const body = (
       <Group justify="space-between">
         <div>
@@ -18,7 +19,7 @@ function Stat({ label, value, icon, to }: { label: string; value: ReactNode; ico
             {value}
           </Text>
         </div>
-        <ThemeIcon size={44} variant="light" radius="md">
+        <ThemeIcon size={44} variant="light" radius="md" color={color}>
           {icon}
         </ThemeIcon>
       </Group>
@@ -42,6 +43,14 @@ export function DashboardPage() {
     queryFn: () => api.get<Lookup[]>('/admin/vehicle-categories'),
   });
 
+  const today = businessToday();
+  const summary = useQuery({
+    queryKey: ['/admin/bookings/summary', today],
+    queryFn: () => api.get<BookingSummary>(`/admin/bookings/summary?date=${today}`),
+    refetchInterval: 60_000,
+  });
+  const active = summary.data ? summary.data.total - (summary.data.byStatus.Cancelled ?? 0) : '…';
+
   const count = <T extends { isActive: boolean }>(data: T[] | undefined) => (data ? data.filter((x) => x.isActive).length : '…');
 
   const checklist = [
@@ -61,18 +70,16 @@ export function DashboardPage() {
         {t('dashboard.welcome')}
       </Title>
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} mb="lg">
-        <Stat label={t('dashboard.activeEmployees')} value={count(employees.data)} icon={<IconUsers />} to="/employees" />
-        <Stat label={t('dashboard.activeAreas')} value={count(areas.data)} icon={<IconMap2 />} to="/service-areas" />
-        <Stat label={t('dashboard.activePackages')} value={count(packages.data)} icon={<IconPackage />} to="/catalog/packages" />
+        <Stat label={t('dashboard.todayBookings')} value={active} icon={<IconCalendarEvent />} to={`/bookings?from=${today}&to=${today}`} />
         <Stat
-          label={t('dashboard.todaySlots')}
-          value={
-            <Text c="dimmed" size="sm">
-              {t('dashboard.bookingsSoon')}
-            </Text>
-          }
-          icon={<IconCalendarEvent />}
+          label={t('dashboard.needsAttention')}
+          value={summary.data?.needsAttention ?? '…'}
+          icon={<IconAlertTriangle />}
+          color={summary.data?.needsAttention ? 'orange' : 'gray'}
+          to="/bookings?needsAttention=true"
         />
+        <Stat label={t('dashboard.activeEmployees')} value={count(employees.data)} icon={<IconUsers />} to="/employees" />
+        <Stat label={t('dashboard.activePackages')} value={count(packages.data)} icon={<IconPackage />} to="/catalog/packages" />
       </SimpleGrid>
 
       <Card withBorder maw={640}>

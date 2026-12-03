@@ -90,8 +90,8 @@ function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
-async function send(method: string, path: string, body?: unknown): Promise<Response> {
-  const headers: Record<string, string> = { 'Accept-Language': language };
+async function send(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<Response> {
+  const headers: Record<string, string> = { 'Accept-Language': language, ...extraHeaders };
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
@@ -105,10 +105,10 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   });
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let response = await send(method, path, body);
+export async function request<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
+  let response = await send(method, path, body, headers);
   if (response.status === 401 && session && (await refreshSession())) {
-    response = await send(method, path, body);
+    response = await send(method, path, body, headers);
   }
 
   if (!response.ok) {
@@ -137,7 +137,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  post: <T>(path: string, body?: unknown, headers?: Record<string, string>) => request<T>('POST', path, body ?? {}, headers),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   delete: <T = void>(path: string) => request<T>('DELETE', path),
 };

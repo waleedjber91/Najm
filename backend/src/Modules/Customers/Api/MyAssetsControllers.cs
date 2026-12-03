@@ -106,7 +106,7 @@ public sealed class MyAddressesController(AddressService addresses, ICurrentUser
         b.Label, b.Latitude, b.Longitude, b.Street, b.BuildingNumber, b.Floor, b.Apartment,
         b.Landmark, b.AccessInstructions, b.GateCode, b.ParkingDetails);
 
-    private static AddressResponse ToResponse(CustomerAddress a) => new(
+    internal static AddressResponse ToResponse(CustomerAddress a) => new(
         a.Id, a.Label, a.Latitude, a.Longitude, a.Street, a.BuildingNumber, a.Floor, a.Apartment,
         a.Landmark, a.AccessInstructions, a.GateCode, a.ParkingDetails, a.IsDefault);
 }
@@ -199,7 +199,7 @@ public sealed class MyVehiclesController(VehicleService vehicles, ICurrentUser c
     private static VehicleInput ToInput(VehicleBody b) =>
         new(b.VehicleCategoryId, b.MakeId, b.ModelId, b.ColorId, b.Year, b.PlateNumber);
 
-    private static VehicleResponse ToResponse(VehicleView view)
+    internal static VehicleResponse ToResponse(VehicleView view)
     {
         var v = view.Vehicle;
         NamedRef Ref(Guid id) => new(id, view.Names.TryGetValue(id, out var name) ? name.Get(CultureInfo.CurrentUICulture) : string.Empty);
