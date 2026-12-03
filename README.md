@@ -1,0 +1,101 @@
+# Najm (نجم)
+
+Scheduled mobile car-wash platform for Amman, Jordan. The product and architecture baseline is in
+[docs/CAR_WASH_PLATFORM_ARCHITECTURE.md](docs/CAR_WASH_PLATFORM_ARCHITECTURE.md).
+
+> "Najm" is a temporary product name. Branding must stay configurable.
+
+## Repository layout
+
+```text
+backend/            ASP.NET Core modular monolith (Najm.sln)
+  src/Najm.Api/       HTTP host: startup, Swagger, health checks
+  src/Modules/        Business modules: Identity, Customers (more per phase)
+  src/BuildingBlocks/ Shared Domain / Application / Infrastructure code
+  tests/              Unit and integration tests
+apps/               Flutter customer & employee apps, React admin (later phases)
+docs/               Architecture blueprint and API notes (docs/api/)
+infra/local/        Docker Compose for local PostgreSQL
+```
+
+## Prerequisites (macOS)
+
+| Tool | Needed for | Status on this machine |
+|------|------------|------------------------|
+| .NET SDK 11 | Backend | installed |
+| Docker Desktop | Local PostgreSQL | installed, daemon must be running |
+| Flutter SDK + Xcode + Android Studio | Mobile apps (later phases) | Flutter installed |
+| Node.js LTS | React admin (later phases) | **not installed** (`brew install node@22`) |
+
+## Run locally
+
+```bash
+# 1. Start PostgreSQL (start Docker Desktop first)
+docker compose -f infra/local/docker-compose.yml up -d
+
+# 2. Run the API
+cd backend
+dotnet run --project src/Najm.Api
+```
+
+Then open:
+
+- Swagger UI: http://localhost:5191/swagger (use **Authorize** with an access token)
+- OpenAPI JSON: `/openapi/v1.json`
+- Liveness: `/health`
+- Readiness (checks PostgreSQL): `/health/ready`
+
+In Development the API applies database migrations on startup (`Database:MigrateOnStartup`).
+
+### Signing in locally
+
+Development uses the **Fake OTP provider**. No WhatsApp message is sent, and the code is always `123456`.
+
+1. `POST /api/v1/auth/otp/request` with `{ "mobile": "0791234567" }`
+2. `POST /api/v1/auth/otp/verify` with `{ "mobile": "0791234567", "code": "123456" }`
+3. Paste `accessToken` into Swagger's **Authorize** dialog and call `GET /api/v1/me`.
+
+To get an admin account, set a bootstrap admin number. It is created on the next start:
+
+```bash
+cd backend
+dotnet user-secrets set "Identity:Bootstrap:AdminMobile" "0790000000" --project src/Najm.Api
+```
+
+Then sign in with `"app": "Admin"`. API details for app developers: [docs/api/identity.md](docs/api/identity.md).
+
+### Configuration and secrets
+
+| Setting | Development | Other environments |
+|---|---|---|
+| `ConnectionStrings:Najm` | `appsettings.Development.json` (Docker defaults) | **required** |
+| `Identity:Otp:Provider` | `Fake` | **required**. `Fake` is refused in Production; Hivouch adapter pending |
+| `Identity:Otp:HashKey` | random per process if unset | **required**, ≥ 32 chars |
+| `Identity:Jwt:SigningKey` | random per process if unset (tokens reset on restart) | **required**, ≥ 32 chars |
+
+To keep sessions across local restarts, set a signing key in user secrets:
+`dotnet user-secrets set "Identity:Jwt:SigningKey" "<32+ random chars>" --project src/Najm.Api`.
+Environment variables use `__` (for example `Identity__Jwt__SigningKey`). Never commit real secrets.
+
+### Database migrations
+
+One EF Core context (`NajmDbContext`) is shared by all modules, and each module maps its tables into its own
+PostgreSQL schema (`identity`, `customers`, …). Migrations live in `src/Najm.Api/Persistence/Migrations`.
+
+```bash
+cd backend
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/Najm.Api --output-dir Persistence/Migrations
+dotnet ef database update --project src/Najm.Api   # or just run the API in Development
+```
+
+## Tests
+
+```bash
+cd backend
+dotnet test
+```
+
+Integration tests start a throwaway PostgreSQL container via Testcontainers, so Docker must be running.
+
+CI runs build and tests on every push/PR touching `backend/` (`.github/workflows/backend.yml`).

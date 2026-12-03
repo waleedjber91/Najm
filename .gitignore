@@ -1,0 +1,20 @@
+# OS / editors
+.DS_Store
+.idea/
+
+# .NET
+bin/
+obj/
+*.user
+TestResults/
+
+# Secrets / local config
+.env
+*.env.local
+appsettings.*.local.json
+
+# Node / Flutter (apps added in later phases)
+node_modules/
+dist/
+.dart_tool/
+build/
