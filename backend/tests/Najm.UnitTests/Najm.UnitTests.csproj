@@ -21,6 +21,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\BuildingBlocks\Domain\Najm.BuildingBlocks.Domain.csproj" />
     <ProjectReference Include="..\..\src\BuildingBlocks\Application\Najm.BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Identity\Najm.Modules.Identity.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Customers\Najm.Modules.Customers.csproj" />
   </ItemGroup>
 
 </Project>

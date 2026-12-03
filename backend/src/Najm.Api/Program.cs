@@ -1,21 +1,65 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
+using Najm.BuildingBlocks.Application;
+using Najm.BuildingBlocks.Infrastructure.Persistence;
+using Najm.BuildingBlocks.Infrastructure.Web;
+using Najm.Modules.Customers;
+using Najm.Modules.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
-builder.Services.AddOpenApi("v1");
-builder.Services.AddProblemDetails();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 
-var connectionString = builder.Configuration.GetConnectionString("Najm");
-var healthChecks = builder.Services.AddHealthChecks();
-if (!string.IsNullOrWhiteSpace(connectionString))
+builder.AddNajmPersistence();
+builder.AddIdentityModule();
+builder.AddCustomersModule();
+
+builder.Services
+    .AddControllers()
+    .AddApplicationPart(typeof(IdentityModule).Assembly)
+    .AddApplicationPart(typeof(CustomersModule).Assembly)
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddProblemDetails();
+builder.Services.AddRequestLocalization(options =>
 {
-    healthChecks.AddNpgSql(connectionString, name: "postgres", tags: ["ready"]);
-}
+    string[] cultures = ["en", "ar"];
+    options.SetDefaultCulture("en").AddSupportedCultures(cultures).AddSupportedUICultures(cultures);
+});
+
+builder.Services.AddOpenApi("v1", options => options.AddDocumentTransformer((document, _, _) =>
+{
+    document.Info.Title = "Najm API";
+    document.Components ??= new OpenApiComponents();
+    document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+    document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Access token from POST /api/v1/auth/otp/verify",
+    };
+    document.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("Bearer", document)] = [] }];
+    return Task.CompletedTask;
+}));
+
+builder.Services.AddHealthChecks()
+    .AddNpgSql(builder.Configuration.GetConnectionString(PersistenceExtensions.ConnectionStringName)!, name: "postgres", tags: ["ready"]);
 
 var app = builder.Build();
 
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<NajmDbContext>().Database.MigrateAsync();
+}
+
 app.UseExceptionHandler();
+app.UseRequestLocalization();
 
 if (app.Environment.IsDevelopment())
 {
@@ -31,6 +75,8 @@ else
     app.UseHttpsRedirection();
 }
 
+app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 // Liveness: the process is up. Readiness: dependencies (PostgreSQL) are reachable.
@@ -39,6 +85,6 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c
 
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();
 
 public partial class Program;
