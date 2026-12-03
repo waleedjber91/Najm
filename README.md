@@ -10,7 +10,7 @@ Scheduled mobile car-wash platform for Amman, Jordan. The product and architectu
 ```text
 backend/            ASP.NET Core modular monolith (Najm.sln)
   src/Najm.Api/       HTTP host: startup, Swagger, health checks
-  src/Modules/        Business modules: Identity, Customers (more per phase)
+  src/Modules/        Business modules: Identity, Customers, Catalog, Coverage
   src/BuildingBlocks/ Shared Domain / Application / Infrastructure code
   tests/              Unit and integration tests
 apps/               Flutter customer & employee apps, React admin (later phases)
@@ -62,7 +62,11 @@ cd backend
 dotnet user-secrets set "Identity:Bootstrap:AdminMobile" "0790000000" --project src/Najm.Api
 ```
 
-Then sign in with `"app": "Admin"`. API details for app developers: [docs/api/identity.md](docs/api/identity.md).
+Then sign in with `"app": "Admin"`. The admin API (catalog, vehicle lists, service areas) is under
+`/api/v1/admin/...`.
+
+API docs for app developers: [docs/api/identity.md](docs/api/identity.md) (sign-in, conventions) and
+[docs/api/catalog-coverage-customers.md](docs/api/catalog-coverage-customers.md) (catalog, coverage, vehicles, addresses).
 
 ### Configuration and secrets
 
@@ -80,7 +84,7 @@ Environment variables use `__` (for example `Identity__Jwt__SigningKey`). Never 
 ### Database migrations
 
 One EF Core context (`NajmDbContext`) is shared by all modules, and each module maps its tables into its own
-PostgreSQL schema (`identity`, `customers`, …). Migrations live in `src/Najm.Api/Persistence/Migrations`.
+PostgreSQL schema (`identity`, `customers`, `catalog`, `coverage`, …). Migrations live in `src/Najm.Api/Persistence/Migrations`.
 
 ```bash
 cd backend

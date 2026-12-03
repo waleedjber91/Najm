@@ -5,6 +5,8 @@ using Microsoft.OpenApi;
 using Najm.BuildingBlocks.Application;
 using Najm.BuildingBlocks.Infrastructure.Persistence;
 using Najm.BuildingBlocks.Infrastructure.Web;
+using Najm.Modules.Catalog;
+using Najm.Modules.Coverage;
 using Najm.Modules.Customers;
 using Najm.Modules.Identity;
 
@@ -16,12 +18,16 @@ builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 
 builder.AddNajmPersistence();
 builder.AddIdentityModule();
+builder.AddCatalogModule();
+builder.AddCoverageModule();
 builder.AddCustomersModule();
 
 builder.Services
     .AddControllers()
     .AddApplicationPart(typeof(IdentityModule).Assembly)
     .AddApplicationPart(typeof(CustomersModule).Assembly)
+    .AddApplicationPart(typeof(CatalogModule).Assembly)
+    .AddApplicationPart(typeof(CoverageModule).Assembly)
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddProblemDetails();

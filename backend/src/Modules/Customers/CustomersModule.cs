@@ -12,6 +12,8 @@ public static class CustomersModule
     {
         builder.Services.AddSingleton<IModuleModelConfiguration, CustomersModelConfiguration>();
         builder.Services.AddScoped<CustomerProfileService>();
+        builder.Services.AddScoped<AddressService>();
+        builder.Services.AddScoped<VehicleService>();
         return builder;
     }
 }

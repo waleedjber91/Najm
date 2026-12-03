@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\Infrastructure\Najm.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\Catalog\Najm.Modules.Catalog.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

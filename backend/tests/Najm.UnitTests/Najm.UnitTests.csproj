@@ -23,6 +23,8 @@
     <ProjectReference Include="..\..\src\BuildingBlocks\Application\Najm.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\src\Modules\Identity\Najm.Modules.Identity.csproj" />
     <ProjectReference Include="..\..\src\Modules\Customers\Najm.Modules.Customers.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Catalog\Najm.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Coverage\Najm.Modules.Coverage.csproj" />
   </ItemGroup>
 
 </Project>
