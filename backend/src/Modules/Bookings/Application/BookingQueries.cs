@@ -1,0 +1,127 @@
+using Microsoft.EntityFrameworkCore;
+using Najm.BuildingBlocks.Infrastructure.Persistence;
+using Najm.BuildingBlocks.Infrastructure.Time;
+using Najm.Modules.Bookings.Domain;
+using Najm.Modules.Identity.Contracts;
+
+namespace Najm.Modules.Bookings.Application;
+
+public enum BookingScope
+{
+    Upcoming,
+    Past,
+}
+
+public sealed record AdminBookingFilter(
+    DateOnly? From,
+    DateOnly? To,
+    BookingStatus? Status,
+    Guid? EmployeeId,
+    Guid? CustomerId,
+    bool? NeedsAttention,
+    string? Search,
+    int Page,
+    int PageSize);
+
+public sealed record Page<T>(IReadOnlyList<T> Items, int Total, int PageNumber, int PageSize);
+
+public sealed record BookingSummary(DateOnly Date, int Total, IReadOnlyDictionary<BookingStatus, int> ByStatus, int NeedsAttention);
+
+public sealed class BookingQueries(NajmDbContext db, IUserDirectory users, BusinessTime time, TimeProvider clock)
+{
+    public async Task<List<Booking>> ListForCustomerAsync(Guid customerId, BookingScope scope, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var query = db.Set<Booking>().AsNoTracking().Where(b => b.CustomerId == customerId);
+        return scope == BookingScope.Upcoming
+            ? await query
+                .Where(b => b.EndsAt > now && b.Status != BookingStatus.Cancelled && b.Status != BookingStatus.Completed)
+                .OrderBy(b => b.StartsAt).Take(100).ToListAsync(ct)
+            : await query
+                .Where(b => b.EndsAt <= now || b.Status == BookingStatus.Cancelled || b.Status == BookingStatus.Completed)
+                .OrderByDescending(b => b.StartsAt).Take(100).ToListAsync(ct);
+    }
+
+    public Task<Booking?> GetAsync(Guid id, Guid? customerId, CancellationToken ct) =>
+        db.Set<Booking>().AsNoTracking()
+            .Include(b => b.StatusHistory)
+            .Include(b => b.AssignmentHistory)
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(b => b.Id == id && (customerId == null || b.CustomerId == customerId), ct);
+
+    public async Task<Page<Booking>> SearchAsync(AdminBookingFilter filter, CancellationToken ct)
+    {
+        var query = db.Set<Booking>().AsNoTracking();
+        if (filter.From is { } from)
+        {
+            var start = time.ToUtc(from, TimeOnly.MinValue);
+            query = query.Where(b => b.StartsAt >= start);
+        }
+
+        if (filter.To is { } to)
+        {
+            var end = time.ToUtc(to.AddDays(1), TimeOnly.MinValue);
+            query = query.Where(b => b.StartsAt < end);
+        }
+
+        if (filter.Status is { } status)
+        {
+            query = query.Where(b => b.Status == status);
+        }
+
+        if (filter.EmployeeId is { } employeeId)
+        {
+            query = query.Where(b => b.EmployeeId == employeeId);
+        }
+
+        if (filter.CustomerId is { } customerId)
+        {
+            query = query.Where(b => b.CustomerId == customerId);
+        }
+
+        if (filter.NeedsAttention is { } needsAttention)
+        {
+            query = query.Where(b => b.NeedsAttention == needsAttention);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var text = filter.Search.Trim();
+            var reference = text.ToUpperInvariant();
+            var pattern = $"%{text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal)}%";
+            var digits = text.Count(char.IsDigit);
+            var customerIds = digits >= 4
+                ? (await users.SearchCustomersAsync(text, 200, ct)).Select(u => u.UserId).ToList()
+                : [];
+            query = query.Where(b =>
+                b.Reference == reference
+                || EF.Functions.ILike(b.PlateNumber, pattern)
+                || customerIds.Contains(b.CustomerId));
+        }
+
+        var pageSize = Math.Clamp(filter.PageSize, 1, 200);
+        var page = Math.Max(1, filter.Page);
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(b => b.StartsAt).ThenBy(b => b.Reference)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .ToListAsync(ct);
+        return new Page<Booking>(items, total, page, pageSize);
+    }
+
+    /// <summary>Counts for one local date, plus all upcoming bookings flagged for attention.</summary>
+    public async Task<BookingSummary> SummaryAsync(DateOnly date, CancellationToken ct)
+    {
+        var start = time.ToUtc(date, TimeOnly.MinValue);
+        var end = time.ToUtc(date.AddDays(1), TimeOnly.MinValue);
+        var byStatus = await db.Set<Booking>().AsNoTracking()
+            .Where(b => b.StartsAt >= start && b.StartsAt < end)
+            .GroupBy(b => b.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count, ct);
+        var now = clock.GetUtcNow();
+        var attention = await db.Set<Booking>().AsNoTracking()
+            .CountAsync(b => b.NeedsAttention && b.Status == BookingStatus.Confirmed && b.EndsAt > now, ct);
+        return new BookingSummary(date, byStatus.Values.Sum(), byStatus, attention);
+    }
+}

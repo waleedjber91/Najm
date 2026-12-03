@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: najm-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-najm}
+      POSTGRES_USER: ${POSTGRES_USER:-najm_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - najm_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  najm_postgres_data:

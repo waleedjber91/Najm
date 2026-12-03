@@ -1,0 +1,23 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Najm.BuildingBlocks.Infrastructure.Persistence;
+using Najm.Modules.Bookings.Api;
+using Najm.Modules.Bookings.Application;
+using Najm.Modules.Bookings.Infrastructure;
+using Najm.Modules.Employees.Contracts;
+
+namespace Najm.Modules.Bookings;
+
+public static class BookingsModule
+{
+    public static IHostApplicationBuilder AddBookingsModule(this IHostApplicationBuilder builder)
+    {
+        var services = builder.Services;
+        services.AddSingleton<IModuleModelConfiguration, BookingsModelConfiguration>();
+        services.AddScoped<BookingService>();
+        services.AddScoped<BookingQueries>();
+        services.AddScoped<BookingMapper>();
+        services.AddScoped<IRosterChangeHandler, RosterChangeHandler>();
+        return builder;
+    }
+}

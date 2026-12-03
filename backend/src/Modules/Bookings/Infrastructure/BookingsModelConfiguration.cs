@@ -1,0 +1,104 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Najm.BuildingBlocks.Domain;
+using Najm.BuildingBlocks.Infrastructure.Persistence;
+using Najm.Modules.Bookings.Domain;
+
+namespace Najm.Modules.Bookings.Infrastructure;
+
+internal sealed class BookingsModelConfiguration : IModuleModelConfiguration
+{
+    public const string Schema = "bookings";
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public void Configure(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<BookingGroup>(group =>
+        {
+            group.ToTable("booking_groups", Schema);
+            group.HasKey(g => g.Id);
+            group.Property(g => g.Id).ValueGeneratedNever();
+            group.Property(g => g.IdempotencyKey).HasMaxLength(100);
+            group.HasIndex(g => new { g.CustomerId, g.IdempotencyKey })
+                .IsUnique()
+                .HasFilter("idempotency_key IS NOT NULL")
+                .HasDatabaseName("ux_booking_groups_customer_idempotency_key");
+        });
+
+        modelBuilder.Entity<Booking>(booking =>
+        {
+            booking.ToTable("bookings", Schema);
+            booking.HasKey(b => b.Id);
+            booking.Property(b => b.Id).ValueGeneratedNever();
+            booking.Ignore(b => b.Time);
+            booking.Ignore(b => b.IsActive);
+            booking.Property(b => b.Reference).HasMaxLength(BookingReference.Length);
+            booking.HasIndex(b => b.Reference).IsUnique();
+            booking.Property(b => b.PlateNumber).HasMaxLength(20);
+            booking.Property(b => b.Status).HasConversion<string>().HasMaxLength(30);
+            booking.Property(b => b.PaymentStatus).HasConversion<string>().HasMaxLength(20);
+            booking.Property(b => b.TotalPrice).HasPrecision(10, 3);
+            booking.Property(b => b.AttentionReason).HasMaxLength(100);
+            booking.Property(b => b.CustomerNotes).HasMaxLength(500);
+            booking.Property(b => b.CancellationReason).HasMaxLength(300);
+            booking.Property(b => b.Version).IsRowVersion();
+            Json(booking.Property(b => b.Vehicle));
+            Json(booking.Property(b => b.ServiceAreaName));
+            Json(booking.Property(b => b.Location));
+            booking.Property(b => b.Lines)
+                .HasColumnType("jsonb")
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, JsonOptions),
+                    v => JsonSerializer.Deserialize<List<BookingLine>>(v, JsonOptions) ?? new List<BookingLine>(),
+                    new ValueComparer<List<BookingLine>>(
+                        (a, b) => (a ?? new List<BookingLine>()).SequenceEqual(b ?? new List<BookingLine>()),
+                        v => v.Aggregate(0, (hash, line) => HashCode.Combine(hash, line.GetHashCode())),
+                        v => v.ToList()));
+
+            booking.HasMany(b => b.StatusHistory).WithOne().HasForeignKey(c => c.BookingId).OnDelete(DeleteBehavior.Cascade);
+            booking.Navigation(b => b.StatusHistory).HasField("_statusHistory");
+            booking.HasMany(b => b.AssignmentHistory).WithOne().HasForeignKey(c => c.BookingId).OnDelete(DeleteBehavior.Cascade);
+            booking.Navigation(b => b.AssignmentHistory).HasField("_assignmentHistory");
+
+            booking.HasOne<BookingGroup>().WithMany().HasForeignKey(b => b.GroupId).OnDelete(DeleteBehavior.Restrict);
+            booking.HasIndex(b => new { b.CustomerId, b.StartsAt });
+            booking.HasIndex(b => new { b.EmployeeId, b.StartsAt });
+            booking.HasIndex(b => b.StartsAt);
+            booking.HasIndex(b => b.GroupId);
+            booking.HasIndex(b => b.NeedsAttention).HasFilter("needs_attention");
+        });
+
+        modelBuilder.Entity<BookingStatusChange>(change =>
+        {
+            change.ToTable("booking_status_history", Schema);
+            change.HasKey(c => c.Id);
+            change.Property(c => c.Id).ValueGeneratedNever();
+            change.Property(c => c.FromStatus).HasConversion<string>().HasMaxLength(30);
+            change.Property(c => c.ToStatus).HasConversion<string>().HasMaxLength(30);
+            change.Property(c => c.ActorRole).HasConversion<string>().HasMaxLength(20);
+            change.Property(c => c.Reason).HasMaxLength(300);
+        });
+
+        modelBuilder.Entity<BookingAssignmentChange>(change =>
+        {
+            change.ToTable("booking_assignment_history", Schema);
+            change.HasKey(c => c.Id);
+            change.Property(c => c.Id).ValueGeneratedNever();
+            change.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
+            change.Property(c => c.ActorRole).HasConversion<string>().HasMaxLength(20);
+            change.Property(c => c.Reason).HasMaxLength(300);
+        });
+    }
+
+    private static void Json<T>(PropertyBuilder<T> property)
+        where T : class =>
+        property
+            .HasColumnType("jsonb")
+            .HasConversion(
+                v => JsonSerializer.Serialize(v, JsonOptions),
+                v => JsonSerializer.Deserialize<T>(v, JsonOptions)!,
+                new ValueComparer<T>((a, b) => Equals(a, b), v => v.GetHashCode(), v => v));
+}
