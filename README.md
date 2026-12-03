@@ -13,7 +13,8 @@ backend/            ASP.NET Core modular monolith (Najm.sln)
   src/Modules/        Business modules: Identity, Customers, Catalog, Coverage, Employees, Scheduling
   src/BuildingBlocks/ Shared Domain / Application / Infrastructure code
   tests/              Unit and integration tests
-apps/               Flutter customer & employee apps, React admin (later phases)
+apps/admin/         React admin dashboard (Vite + TypeScript, Arabic/English)
+apps/               Flutter customer & employee apps (later phases)
 docs/               Architecture blueprint and API notes (docs/api/)
 infra/local/        Docker Compose for local PostgreSQL
 ```
@@ -25,7 +26,7 @@ infra/local/        Docker Compose for local PostgreSQL
 | .NET SDK 11 | Backend | installed |
 | Docker Desktop | Local PostgreSQL | installed, daemon must be running |
 | Flutter SDK + Xcode + Android Studio | Mobile apps (later phases) | Flutter installed |
-| Node.js LTS | React admin (later phases) | **not installed** (`brew install node@22`) |
+| Node.js 22 LTS | React admin | installed (`brew install node@22`) |
 
 ## Run locally
 
@@ -36,7 +37,15 @@ docker compose -f infra/local/docker-compose.yml up -d
 # 2. Run the API
 cd backend
 dotnet run --project src/Najm.Api
+
+# 3. Run the admin dashboard (second terminal)
+cd apps/admin
+npm install
+npm run dev
 ```
+
+The admin dashboard is at http://localhost:5173 (it proxies `/api` to the API on port 5191). Sign in with the
+bootstrap admin number (see below). See [apps/admin/README.md](apps/admin/README.md).
 
 Then open:
 
