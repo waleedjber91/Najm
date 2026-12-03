@@ -16,7 +16,7 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203211800_CatalogCoverageAndCustomerAssets";
+    public override string LastMigrationId => "20261203214355_EmployeesAndScheduling";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -25,6 +25,7 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("ProductVersion", "11.0.0")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+        NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
         modelBuilder.Entity("Najm.Modules.Catalog.Domain.ServiceCategory", b =>
@@ -600,6 +601,152 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("customer_vehicles", "customers");
             });
 
+        modelBuilder.Entity("Najm.Modules.Employees.Domain.Employee", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("EmployeeCode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("employee_code");
+
+                b.Property<string>("FullName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("full_name");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("MobileNumber")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("mobile_number");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_employees");
+
+                b.HasIndex("EmployeeCode")
+                    .IsUnique()
+                    .HasDatabaseName("ix_employees_employee_code");
+
+                b.HasIndex("UserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_employees_user_id");
+
+                b.ToTable("employees", "employees");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Employees.Domain.EmployeeShift", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("CancelledAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("cancelled_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<DateTimeOffset>("EndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ends_at");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("notes");
+
+                b.Property<DateTimeOffset>("StartsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("starts_at");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_employee_shifts");
+
+                b.HasIndex("EmployeeId", "StartsAt")
+                    .HasDatabaseName("ix_employee_shifts_employee_id_starts_at");
+
+                b.ToTable("employee_shifts", "employees");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Employees.Domain.EmployeeUnavailability", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by_user_id");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<DateTimeOffset>("EndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ends_at");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("reason");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<DateTimeOffset>("StartsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("starts_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_employee_unavailability");
+
+                b.HasIndex("EmployeeId", "StartsAt")
+                    .HasDatabaseName("ix_employee_unavailability_employee_id_starts_at");
+
+                b.ToTable("employee_unavailability", "employees");
+            });
+
         modelBuilder.Entity("Najm.Modules.Identity.Domain.OtpChallenge", b =>
             {
                 b.Property<Guid>("Id")
@@ -791,6 +938,144 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("users", "identity");
             });
 
+        modelBuilder.Entity("Najm.Modules.Scheduling.Domain.BusinessClosure", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateOnly>("EndDate")
+                    .HasColumnType("date")
+                    .HasColumnName("end_date");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("reason");
+
+                b.Property<DateOnly>("StartDate")
+                    .HasColumnType("date")
+                    .HasColumnName("start_date");
+
+                b.HasKey("Id")
+                    .HasName("pk_business_closures");
+
+                b.HasIndex("StartDate", "EndDate")
+                    .HasDatabaseName("ix_business_closures_start_date_end_date");
+
+                b.ToTable("business_closures", "scheduling");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Scheduling.Domain.EmployeeReservation", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<DateTimeOffset>("EndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ends_at");
+
+                b.Property<double>("Latitude")
+                    .HasColumnType("double precision")
+                    .HasColumnName("latitude");
+
+                b.Property<double>("Longitude")
+                    .HasColumnType("double precision")
+                    .HasColumnName("longitude");
+
+                b.Property<Guid?>("ReferenceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("reference_id");
+
+                b.Property<DateTimeOffset?>("ReleasedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("released_at");
+
+                b.Property<DateTimeOffset>("StartsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("starts_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_employee_reservations");
+
+                b.HasIndex("ReferenceId")
+                    .HasDatabaseName("ix_employee_reservations_reference_id");
+
+                b.HasIndex("EmployeeId", "StartsAt")
+                    .HasDatabaseName("ix_employee_reservations_employee_id_starts_at");
+
+                b.ToTable("employee_reservations", "scheduling");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Scheduling.Domain.SchedulingSettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<double>("AverageSpeedKmh")
+                    .HasColumnType("double precision")
+                    .HasColumnName("average_speed_kmh");
+
+                b.Property<int>("BookingHorizonDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("booking_horizon_days");
+
+                b.Property<int>("BufferMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("buffer_minutes");
+
+                b.Property<int>("MaximumTravelMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("maximum_travel_minutes");
+
+                b.Property<int>("MinimumLeadTimeMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("minimum_lead_time_minutes");
+
+                b.Property<int>("MinimumTravelMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("minimum_travel_minutes");
+
+                b.Property<double>("RoadDistanceFactor")
+                    .HasColumnType("double precision")
+                    .HasColumnName("road_distance_factor");
+
+                b.Property<int>("SlotIntervalMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("slot_interval_minutes");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("WeeklyHours")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("weekly_hours");
+
+                b.HasKey("Id")
+                    .HasName("pk_scheduling_settings");
+
+                b.ToTable("scheduling_settings", "scheduling");
+            });
+
         modelBuilder.Entity("Najm.Modules.Catalog.Domain.ServiceExtra", b =>
             {
                 b.OwnsMany("Najm.Modules.Catalog.Domain.VehiclePrice", "Prices", b1 =>
@@ -893,6 +1178,26 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_vehicle_models_vehicle_makes_make_id");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Employees.Domain.EmployeeShift", b =>
+            {
+                b.HasOne("Najm.Modules.Employees.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_employee_shifts_employees_employee_id");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Employees.Domain.EmployeeUnavailability", b =>
+            {
+                b.HasOne("Najm.Modules.Employees.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_employee_unavailability_employees_employee_id");
             });
 
         modelBuilder.Entity("Najm.Modules.Identity.Domain.RefreshSession", b =>

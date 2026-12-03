@@ -17,6 +17,7 @@ public static class CatalogModule
         services.AddScoped<CatalogAdminService>();
         services.AddScoped<CatalogQueryService>();
         services.AddScoped<IVehicleCatalog, VehicleCatalog>();
+        services.AddScoped<IServiceQuoter, ServiceQuoter>();
         return builder;
     }
 }

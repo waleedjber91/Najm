@@ -58,6 +58,12 @@ public sealed class User
         UpdatedAt = now,
     };
 
+    public void SetStatus(UserStatus status, DateTimeOffset now)
+    {
+        Status = status;
+        UpdatedAt = now;
+    }
+
     /// <summary>
     /// Whether this (possibly not yet registered) user may sign in to <paramref name="app"/>.
     /// Customers self-register; employees and admins must already exist (created by an admin).

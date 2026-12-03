@@ -4,11 +4,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Najm.BuildingBlocks.Application;
 using Najm.BuildingBlocks.Infrastructure.Persistence;
+using Najm.BuildingBlocks.Infrastructure.Time;
 using Najm.BuildingBlocks.Infrastructure.Web;
 using Najm.Modules.Catalog;
 using Najm.Modules.Coverage;
 using Najm.Modules.Customers;
+using Najm.Modules.Employees;
 using Najm.Modules.Identity;
+using Najm.Modules.Scheduling;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,11 +19,14 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 
+BusinessTime.AddBusinessTime(builder);
 builder.AddNajmPersistence();
 builder.AddIdentityModule();
 builder.AddCatalogModule();
 builder.AddCoverageModule();
 builder.AddCustomersModule();
+builder.AddEmployeesModule();
+builder.AddSchedulingModule();
 
 builder.Services
     .AddControllers()
@@ -28,6 +34,8 @@ builder.Services
     .AddApplicationPart(typeof(CustomersModule).Assembly)
     .AddApplicationPart(typeof(CatalogModule).Assembly)
     .AddApplicationPart(typeof(CoverageModule).Assembly)
+    .AddApplicationPart(typeof(EmployeesModule).Assembly)
+    .AddApplicationPart(typeof(SchedulingModule).Assembly)
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddProblemDetails();

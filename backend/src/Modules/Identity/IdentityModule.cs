@@ -44,6 +44,7 @@ public static class IdentityModule
         services.AddSingleton(new JwtSigningKey(signingKey));
         services.AddScoped<TokenIssuer>();
         services.AddScoped<AuthService>();
+        services.AddScoped<Contracts.IStaffAccounts, StaffAccounts>();
         services.AddHostedService<AdminBootstrapper>();
 
         services

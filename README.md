@@ -10,7 +10,7 @@ Scheduled mobile car-wash platform for Amman, Jordan. The product and architectu
 ```text
 backend/            ASP.NET Core modular monolith (Najm.sln)
   src/Najm.Api/       HTTP host: startup, Swagger, health checks
-  src/Modules/        Business modules: Identity, Customers, Catalog, Coverage
+  src/Modules/        Business modules: Identity, Customers, Catalog, Coverage, Employees, Scheduling
   src/BuildingBlocks/ Shared Domain / Application / Infrastructure code
   tests/              Unit and integration tests
 apps/               Flutter customer & employee apps, React admin (later phases)
@@ -62,11 +62,12 @@ cd backend
 dotnet user-secrets set "Identity:Bootstrap:AdminMobile" "0790000000" --project src/Najm.Api
 ```
 
-Then sign in with `"app": "Admin"`. The admin API (catalog, vehicle lists, service areas) is under
-`/api/v1/admin/...`.
+Then sign in with `"app": "Admin"`. The admin API (catalog, vehicle lists, service areas, employees,
+shifts, scheduling settings) is under `/api/v1/admin/...`. Employees you create sign in with `"app": "Employee"`.
 
 API docs for app developers: [docs/api/identity.md](docs/api/identity.md) (sign-in, conventions) and
-[docs/api/catalog-coverage-customers.md](docs/api/catalog-coverage-customers.md) (catalog, coverage, vehicles, addresses).
+[docs/api/catalog-coverage-customers.md](docs/api/catalog-coverage-customers.md) (catalog, coverage, vehicles, addresses) and
+[docs/api/employees-scheduling.md](docs/api/employees-scheduling.md) (employees, shifts, availability).
 
 ### Configuration and secrets
 
@@ -76,6 +77,7 @@ API docs for app developers: [docs/api/identity.md](docs/api/identity.md) (sign-
 | `Identity:Otp:Provider` | `Fake` | **required**. `Fake` is refused in Production; Hivouch adapter pending |
 | `Identity:Otp:HashKey` | random per process if unset | **required**, ≥ 32 chars |
 | `Identity:Jwt:SigningKey` | random per process if unset (tokens reset on restart) | **required**, ≥ 32 chars |
+| `Business:TimeZone` | `Asia/Amman` | optional (`Asia/Amman`) |
 
 To keep sessions across local restarts, set a signing key in user secrets:
 `dotnet user-secrets set "Identity:Jwt:SigningKey" "<32+ random chars>" --project src/Najm.Api`.

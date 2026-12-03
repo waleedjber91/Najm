@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Najm.Api\Najm.Api.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Scheduling\Najm.Modules.Scheduling.csproj" />
   </ItemGroup>
 
 </Project>

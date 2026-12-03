@@ -25,3 +25,5 @@ dotnet_analyzer_diagnostic.severity = none
 [backend/tests/**.cs]
 # Test names use underscores for readability.
 dotnet_diagnostic.CA1707.severity = none
+# Inline expected values read better than static fields in assertions.
+dotnet_diagnostic.CA1861.severity = none
