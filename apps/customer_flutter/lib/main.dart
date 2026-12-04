@@ -5,6 +5,7 @@ import 'api/api_client.dart';
 import 'api/token_store.dart';
 import 'app_state.dart';
 import 'config.dart';
+import 'design/app_theme.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_setup_screen.dart';
 import 'screens/sign_in_screen.dart';
@@ -34,10 +35,8 @@ class NajmCustomerApp extends StatelessWidget {
           locale: state.locale,
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: state.branding.primaryColor),
-            inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-          ),
+          theme: buildTheme(state.branding, Brightness.light),
+          darkTheme: buildTheme(state.branding, Brightness.dark),
           home: !state.ready
               ? const Scaffold(body: Center(child: CircularProgressIndicator()))
               : !state.signedIn

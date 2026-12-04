@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/api_client.dart';
+import '../design/tokens.dart';
 import '../l10n/strings.dart';
+import 'ui/surface_card.dart';
 
 /// User-facing text for an error from the API or the device.
 String errorText(BuildContext context, Object error) {
@@ -33,49 +35,95 @@ class UserMessage implements Exception {
 
 /// Loading, error with retry, or content.
 class AsyncView<T> extends StatelessWidget {
-  const AsyncView({super.key, required this.snapshot, required this.onRetry, required this.builder});
+  const AsyncView({super.key, required this.snapshot, required this.onRetry, required this.builder, this.loading});
 
   final AsyncSnapshot<T> snapshot;
   final VoidCallback onRetry;
   final Widget Function(T data) builder;
 
+  /// Shown while loading (a skeleton); a spinner by default.
+  final Widget? loading;
+
   @override
   Widget build(BuildContext context) {
     if (snapshot.hasError) {
+      final offline = snapshot.error is OfflineException;
       return Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(Space.xl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(errorText(context, snapshot.error!), textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton.tonal(onPressed: onRetry, child: Text(S.of(context).retry)),
+              Icon(
+                offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded,
+                size: 40,
+                color: context.palette.textMuted,
+              ),
+              const SizedBox(height: Space.m),
+              Text(errorText(context, snapshot.error!), textAlign: TextAlign.center, style: context.text.bodyMedium),
+              const SizedBox(height: Space.l),
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh),
+                label: Text(S.of(context).retry),
+              ),
             ],
           ),
         ),
       );
     }
-    if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+    if (!snapshot.hasData) {
+      return loading ??
+          const Center(
+            child: Padding(padding: EdgeInsets.all(Space.xl), child: CircularProgressIndicator()),
+          );
+    }
     return builder(snapshot.data as T);
   }
 }
 
+/// A small rounded label in a status colour, with a dot.
 class StatusChip extends StatelessWidget {
-  const StatusChip({super.key, required this.label, required this.color});
+  const StatusChip({super.key, required this.label, required this.color, this.icon});
 
   final String label;
   final Color color;
+  final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-    child: Text(
-      label,
-      style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = dark ? Color.lerp(color, Colors.white, 0.35)! : color;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Space.s + 2, vertical: Space.xs),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: dark ? 0.22 : 0.12),
+        borderRadius: BorderRadius.circular(40),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null)
+            Icon(icon, size: 14, color: foreground)
+          else
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(color: foreground, shape: BoxShape.circle),
+            ),
+          const SizedBox(width: Space.xs + 2),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.labelMedium!.copyWith(color: foreground, fontSize: 12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Asks to confirm; true when the user agrees.
@@ -96,30 +144,32 @@ Future<bool> confirm(BuildContext context, String message, {String? okLabel, Str
 
 /// A titled card section used on detail screens.
 class Section extends StatelessWidget {
-  const Section({super.key, required this.title, required this.child, this.trailing});
+  const Section({super.key, required this.title, required this.child, this.trailing, this.icon});
 
   final String title;
   final Widget child;
   final Widget? trailing;
+  final IconData? icon;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
-              ?trailing,
-            ],
-          ),
-          const SizedBox(height: 8),
-          child,
-        ],
-      ),
+  Widget build(BuildContext context) => SurfaceCard(
+    margin: const EdgeInsets.symmetric(horizontal: Space.gutter, vertical: Space.s - 2),
+    padding: const EdgeInsets.all(Space.l),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            if (icon != null) ...[Icon(icon, size: 20, color: context.colors.primary), const SizedBox(width: Space.s)],
+            Expanded(
+              child: Semantics(header: true, child: Text(title, style: context.text.titleMedium)),
+            ),
+            ?trailing,
+          ],
+        ),
+        const SizedBox(height: Space.m),
+        child,
+      ],
     ),
   );
 }

@@ -4,22 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../app_state.dart';
+import '../design/tokens.dart';
 import '../format.dart';
 import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
 import '../widgets/map.dart';
 import 'book_screen.dart' show bookingDays;
 import 'contact_screen.dart';
-
-Color statusColor(BookingStatus status) => switch (status) {
-  BookingStatus.confirmed => Colors.blue,
-  BookingStatus.onTheWay => Colors.indigo,
-  BookingStatus.arrived => Colors.teal,
-  BookingStatus.serviceStarted => Colors.orange.shade800,
-  BookingStatus.completed => Colors.green.shade700,
-  BookingStatus.cancelled => Colors.grey,
-  BookingStatus.customerUnavailable => Colors.red,
-};
 
 /// Everything about one booking. Refreshes itself while the visit is under way.
 class BookingScreen extends StatefulWidget {
@@ -182,7 +173,7 @@ class _BookingScreenState extends State<BookingScreen> {
               Row(
                 children: [
                   Expanded(child: Text(b.packageName, style: text.titleLarge)),
-                  StatusChip(label: s.status(b.status), color: statusColor(b.status)),
+                  StatusChip(label: s.status(b.status), color: statusColor(context, b.status)),
                 ],
               ),
               const SizedBox(height: 4),
@@ -354,7 +345,7 @@ class _Progress extends StatelessWidget {
     if (b.status == BookingStatus.customerUnavailable) {
       return Row(
         children: [
-          Icon(Icons.error_outline, color: statusColor(b.status)),
+          Icon(Icons.error_outline, color: statusColor(context, b.status)),
           const SizedBox(width: 8),
           Expanded(child: Text(s.status(b.status))),
         ],
@@ -372,7 +363,7 @@ class _Progress extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(
                   done ? Icons.check_circle : Icons.radio_button_unchecked,
-                  color: done ? statusColor(status) : Colors.grey.shade400,
+                  color: done ? statusColor(context, status) : Colors.grey.shade400,
                 ),
                 title: Text(s.status(status), style: TextStyle(fontWeight: current ? FontWeight.bold : null)),
                 trailing: at == null ? null : Text(formatTime(at, locale)),

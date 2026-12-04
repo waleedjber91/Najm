@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../app_state.dart';
+import '../config.dart';
 import '../widgets/brand_logo.dart';
+import '../design/tokens.dart';
 import '../format.dart';
 import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
@@ -11,6 +14,7 @@ import 'addresses_screen.dart';
 import 'book_screen.dart';
 import 'booking_screen.dart';
 import 'contact_screen.dart';
+import 'gallery_screen.dart';
 import 'vehicles_screen.dart';
 
 /// Signals that bookings changed (new booking, cancel, …) so every tab reloads.
@@ -332,7 +336,7 @@ class BookingCard extends StatelessWidget {
                       style: text.titleMedium,
                     ),
                   ),
-                  StatusChip(label: s.status(b.status), color: statusColor(b.status)),
+                  StatusChip(label: s.status(b.status), color: statusColor(context, b.status)),
                 ],
               ),
               const SizedBox(height: 4),
@@ -694,6 +698,13 @@ class _AccountTabState extends State<_AccountTab> {
           ListTile(leading: const Icon(Icons.language), title: Text(s.language), trailing: const LanguageSwitch()),
           const Divider(),
           ListTile(leading: const Icon(Icons.logout), title: Text(s.signOut), onTap: state.signOut),
+          GestureDetector(
+            onLongPress: kDebugMode ? () => _push(const GalleryScreen()) : null,
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(s.version(AppConfig.version), key: const Key('version'), textAlign: TextAlign.center),
+            ),
+          ),
         ],
       ),
     );

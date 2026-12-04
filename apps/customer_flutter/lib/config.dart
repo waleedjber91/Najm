@@ -18,4 +18,7 @@ class AppConfig {
   static const Duration businessOffset = Duration(hours: 3);
 
   static const String currency = 'JOD';
+
+  /// Shown on the Account tab. Keep in step with `version:` in pubspec.yaml.
+  static const String version = '0.1.0';
 }

@@ -74,7 +74,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 onSubmitted: (_) => _save(),
               ),
               const SizedBox(height: 8),
-              FilledButton(onPressed: _busy ? null : _save, child: Text(s.continueLabel)),
+              FilledButton(
+                key: const Key('saveProfile'),
+                onPressed: _busy ? null : _save,
+                child: Text(s.continueLabel),
+              ),
             ],
           ),
         ),

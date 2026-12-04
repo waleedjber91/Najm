@@ -96,7 +96,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   ),
                   const SizedBox(height: 16),
                   if (!_codeSent)
-                    FilledButton(onPressed: _busy ? null : _send, child: Text(s.sendCode))
+                    FilledButton(key: const Key('sendCode'), onPressed: _busy ? null : _send, child: Text(s.sendCode))
                   else ...[
                     Text(s.codeSentTo(_mobile.text.trim())),
                     const SizedBox(height: 12),
@@ -110,7 +110,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       decoration: InputDecoration(labelText: s.code),
                       onSubmitted: (_) => _verify(),
                     ),
-                    FilledButton(onPressed: _busy ? null : _verify, child: Text(s.verify)),
+                    FilledButton(key: const Key('verify'), onPressed: _busy ? null : _verify, child: Text(s.verify)),
                     TextButton(
                       onPressed: _busy
                           ? null

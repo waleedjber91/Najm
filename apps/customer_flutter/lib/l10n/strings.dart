@@ -208,4 +208,38 @@ class S {
   String get workingHours => _('ساعات العمل', 'Working hours');
   String get noContact => _('سنضيف بيانات التواصل قريباً', 'Contact details coming soon');
   String get saved => _('تم الحفظ', 'Saved');
+
+  // design system
+  String get bookThis => _('احجز', 'Book');
+  String get from => _('ابتداءً من', 'From');
+  String get seeAll => _('عرض الكل', 'See all');
+  String minutesRange(int from, int to) =>
+      from == to ? _('$from دقيقة', '$from min') : _('$from–$to دقيقة', '$from–$to min');
+  String featuresCount(int n) => ar
+      ? (n == 1
+            ? 'ميزة واحدة'
+            : n == 2
+            ? 'ميزتان'
+            : n <= 10
+            ? '$n مزايا'
+            : '$n ميزة')
+      : (n == 1 ? '1 feature' : '$n features');
+  String stepShort(BookingStatus s) => switch (s) {
+    BookingStatus.confirmed => _('مؤكد', 'Confirmed'),
+    BookingStatus.onTheWay => _('في الطريق', 'On the way'),
+    BookingStatus.arrived => _('وصل', 'Arrived'),
+    BookingStatus.serviceStarted => _('جارٍ الغسيل', 'Washing'),
+    BookingStatus.completed => _('اكتمل', 'Done'),
+    _ => status(s),
+  };
+  String trackerLabel(String status, int step, int total) =>
+      _('الحالة: $status، الخطوة $step من $total', 'Status: $status, step $step of $total');
+  String get cancelledHint => _('لن تتم الزيارة في هذا الموعد', 'This visit will not take place');
+  String get unavailableHint => _(
+    'حاولنا الوصول إليك في الموعد. تواصل معنا لترتيب زيارة جديدة',
+    'We tried to reach you at the visit time. Contact us to arrange a new visit',
+  );
+  String get componentGallery => _('معرض المكونات', 'Component gallery');
+  String get darkMode => _('الوضع الداكن', 'Dark mode');
+  String version(String v) => _('الإصدار $v', 'Version $v');
 }
