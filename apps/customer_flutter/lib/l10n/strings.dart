@@ -203,6 +203,12 @@ class S {
   String get past => _('السابقة', 'Past');
   String get noUpcoming => _('لا توجد حجوزات قادمة', 'No upcoming bookings');
   String get noPast => _('لا توجد حجوزات سابقة', 'No past bookings');
+  String get noUpcomingHint => _(
+    'احجز غسيلاً وسنأتي إلى سيارتك في الموعد الذي تختاره',
+    'Book a wash and we’ll come to your car at the time you choose',
+  );
+  String get noPastHint =>
+      _('ستظهر هنا زياراتك المكتملة وإيصالاتها', 'Your finished visits and receipts will show here');
   String reference(String ref) => _('رقم الحجز $ref', 'Booking $ref');
   String get paid => _('مدفوع', 'Paid');
   String get unpaid => _('الدفع نقداً', 'Cash on completion');

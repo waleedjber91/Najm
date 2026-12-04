@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../api/models.dart';
 import '../app_state.dart';
 import '../config.dart';
-import '../design/tokens.dart';
 import '../format.dart';
 import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
@@ -16,6 +15,7 @@ import 'booking_screen.dart';
 import 'contact_screen.dart';
 import 'gallery_screen.dart';
 import 'home/booking_changes.dart';
+import 'home/bookings_tab.dart';
 import 'home/home_tab.dart';
 import 'vehicles_screen.dart';
 
@@ -77,7 +77,7 @@ class _HomeScreenState extends State<HomeScreen> {
         index: _tab,
         children: [
           HomeTab(changes: _changes, onBook: _book, onOpen: _open),
-          _BookingsTab(changes: _changes, onOpen: _open, onBook: _book),
+          BookingsTab(changes: _changes, onOpen: _open, onBook: _book),
           _NotificationsTab(
             key: _notifications,
             onOpen: _open,
@@ -108,162 +108,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           NavigationDestination(icon: const Icon(Icons.person_outline), label: s.account),
         ],
-      ),
-    );
-  }
-}
-
-/// One booking in a list.
-class BookingCard extends StatelessWidget {
-  const BookingCard({super.key, required this.booking, required this.onTap});
-
-  final Booking booking;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final locale = Localizations.localeOf(context).languageCode;
-    final text = Theme.of(context).textTheme;
-    final b = booking;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${formatDay(businessTime(b.startsAt), locale)} · ${formatTime(b.startsAt, locale)}',
-                      style: text.titleMedium,
-                    ),
-                  ),
-                  StatusChip(label: s.status(b.status), color: statusColor(context, b.status)),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(b.packageName, style: text.bodyLarge),
-              Text('${b.vehicle} · ${b.plateNumber}', style: text.bodyMedium),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Text('${formatMoney(b.totalPrice)} ${s.jod}', style: text.titleSmall),
-                  const Spacer(),
-                  Text(b.reference, style: text.bodySmall?.copyWith(fontFamily: 'monospace')),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ---------- bookings ----------
-
-class _BookingsTab extends StatefulWidget {
-  const _BookingsTab({required this.changes, required this.onOpen, required this.onBook});
-
-  final BookingChanges changes;
-  final Future<void> Function(String bookingId) onOpen;
-  final Future<void> Function([String? packageId]) onBook;
-
-  @override
-  State<_BookingsTab> createState() => _BookingsTabState();
-}
-
-class _BookingsTabState extends State<_BookingsTab> {
-  bool _past = false;
-  Future<List<Booking>>? _bookings;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.changes.addListener(_reload);
-  }
-
-  @override
-  void dispose() {
-    widget.changes.removeListener(_reload);
-    super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _bookings = AppScope.of(context).api.bookings(past: _past);
-  }
-
-  void _reload() => setState(() {
-    _bookings = AppScope.of(context).api.bookings(past: _past);
-  });
-
-  Future<void> _refresh() async {
-    _reload();
-    await _bookings!.then((_) {}, onError: (_) {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(s.bookings),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(56),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(value: false, label: Text(s.upcoming)),
-                ButtonSegment(value: true, label: Text(s.past)),
-              ],
-              selected: {_past},
-              onSelectionChanged: (v) {
-                _past = v.first;
-                _reload();
-              },
-            ),
-          ),
-        ),
-      ),
-      body: FutureBuilder(
-        future: _bookings,
-        builder: (context, snapshot) => AsyncView(
-          snapshot: snapshot,
-          onRetry: _refresh,
-          builder: (bookings) => RefreshIndicator(
-            onRefresh: _refresh,
-            child: bookings.isEmpty
-                ? ListView(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(48),
-                        child: Column(
-                          children: [
-                            Text(_past ? s.noPast : s.noUpcoming),
-                            if (!_past) ...[
-                              const SizedBox(height: 12),
-                              FilledButton(onPressed: widget.onBook, child: Text(s.bookNow)),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  )
-                : ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    children: [for (final b in bookings) BookingCard(booking: b, onTap: () => widget.onOpen(b.id))],
-                  ),
-          ),
-        ),
       ),
     );
   }
