@@ -2,6 +2,7 @@
 library;
 
 export '../../design/tokens.dart';
+export 'dashed_divider.dart';
 export 'date_block.dart';
 export 'day_strip.dart';
 export 'empty_state.dart';

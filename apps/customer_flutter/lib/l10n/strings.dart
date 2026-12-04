@@ -254,6 +254,22 @@ class S {
   String get send => _('إرسال', 'Send');
   String get thanksForRating => _('شكراً لتقييمك!', 'Thanks for your rating!');
   String get yourRating => _('تقييمك', 'Your rating');
+  String ratingWord(int n) => switch (n) {
+    1 => _('سيئة', 'Poor'),
+    2 => _('مقبولة', 'Fair'),
+    3 => _('جيدة', 'Good'),
+    4 => _('جيدة جداً', 'Very good'),
+    5 => _('ممتازة!', 'Excellent!'),
+    _ => '',
+  };
+  String photoOf(int n, int total) => _('صورة $n من $total', 'Photo $n of $total');
+  String get cash => _('نقداً', 'Cash');
+  String get paidOn => _('تاريخ الدفع', 'Paid on');
+  String get changeClosedHint => _(
+    'انتهى وقت التعديل من التطبيق، وفريقنا جاهز للمساعدة',
+    'It’s too late to change this in the app. Our team can help',
+  );
+  String get bookingDate => _('موعد الزيارة', 'Visit time');
 
   // notifications
   String get noNotifications => _('لا توجد إشعارات', 'No notifications yet');

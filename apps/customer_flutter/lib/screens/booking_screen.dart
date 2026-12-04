@@ -4,11 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../app_state.dart';
-import '../design/tokens.dart';
 import '../format.dart';
 import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
+import '../widgets/brand_logo.dart';
 import '../widgets/map.dart';
+import '../widgets/ui/ui.dart';
 import 'book_screen.dart' show bookingDays;
 import 'contact_screen.dart';
 
@@ -152,6 +153,10 @@ class _BookingScreenState extends State<BookingScreen> {
         builder: (context, snapshot) => AsyncView(
           snapshot: snapshot,
           onRetry: _refresh,
+          loading: const Padding(
+            padding: EdgeInsets.only(top: Space.s),
+            child: SkeletonList(count: 4, itemHeight: 120),
+          ),
           builder: (d) => RefreshIndicator(onRefresh: _refresh, child: _body(s, d)),
         ),
       ),
@@ -161,120 +166,176 @@ class _BookingScreenState extends State<BookingScreen> {
   Widget _body(S s, _Details d) {
     final b = d.booking;
     final locale = Localizations.localeOf(context).languageCode;
-    final text = Theme.of(context).textTheme;
+    final palette = context.palette;
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.only(top: Space.s, bottom: Space.xxl),
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text(b.packageName, style: text.titleLarge)),
-                  StatusChip(label: s.status(b.status), color: statusColor(context, b.status)),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${formatDay(businessTime(b.startsAt), locale)} · ${formatTime(b.startsAt, locale)} – ${formatTime(b.endsAt, locale)}',
-                style: text.titleMedium,
-              ),
-              Text(s.reference(b.reference), style: text.bodySmall),
-            ],
+          padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s - 2),
+          child: SurfaceCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Text(b.packageName, style: context.text.titleLarge)),
+                    const SizedBox(width: Space.s),
+                    Flexible(
+                      child: StatusChip(label: s.status(b.status), color: statusColor(context, b.status)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.m),
+                Row(
+                  children: [
+                    DateBlock(at: b.startsAt, highlight: !b.status.isFinished),
+                    const SizedBox(width: Space.m),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(formatDay(businessTime(b.startsAt), locale), style: context.text.titleSmall),
+                          Text(
+                            '${formatTime(b.startsAt, locale)} – ${formatTime(b.endsAt, locale)}',
+                            style: context.text.bodyMedium!.copyWith(fontFeatures: tabular),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.m),
+                Text(s.reference(b.reference), style: context.text.bodySmall),
+              ],
+            ),
           ),
         ),
         if (b.canRateAt(DateTime.now()) && d.rating == null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: FilledButton.icon(
+            padding: const EdgeInsets.symmetric(horizontal: Space.gutter, vertical: Space.s - 2),
+            child: PrimaryButton(
               key: const Key('rate'),
+              tone: ButtonTone.gold,
+              icon: Icons.star_rounded,
+              label: s.rate,
               onPressed: () => _rate(b),
-              icon: const Icon(Icons.star_outline),
-              label: Text(s.rate),
             ),
           ),
-        if (b.status != BookingStatus.cancelled)
-          Section(
-            title: s.progress,
-            child: _Progress(booking: b),
-          ),
+        Section(
+          title: s.progress,
+          icon: Icons.route_outlined,
+          child: StatusTracker(booking: b),
+        ),
         if (d.rating != null)
           Section(
             title: s.yourRating,
+            icon: Icons.star_outline_rounded,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Stars(score: d.rating!.score),
+                Row(
+                  children: [
+                    Stars(score: d.rating!.score, size: 26),
+                    const SizedBox(width: Space.s),
+                    Text(s.ratingWord(d.rating!.score), style: context.text.titleSmall),
+                  ],
+                ),
                 if (d.rating!.comment != null)
-                  Padding(padding: const EdgeInsets.only(top: 4), child: Text(d.rating!.comment!)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: Space.s),
+                    child: Text('“${d.rating!.comment!}”', style: context.text.bodyMedium),
+                  ),
               ],
             ),
           ),
         if (d.photos.isNotEmpty)
           Section(
             title: s.photos,
+            icon: Icons.photo_library_outlined,
             child: _Photos(photos: d.photos),
           ),
         Section(
           title: s.services,
+          icon: Icons.local_car_wash_outlined,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.directions_car_outlined, size: 18),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text('${b.vehicle} · ${b.plateNumber}')),
+                  const IconBadge(icon: Icons.directions_car_filled_outlined, size: 40),
+                  const SizedBox(width: Space.m),
+                  Expanded(child: Text(b.vehicle, style: context.text.titleSmall)),
+                  PlateBox(b.plateNumber),
                 ],
               ),
-              const Divider(),
-              for (final line in b.lines) _row(line.name, line.price),
+              const SizedBox(height: Space.m),
+              for (final line in b.lines)
+                PriceRow(label: line.isExtra ? '+ ${line.name}' : line.name, amount: line.price),
               if (b.discount > 0) ...[
-                _row(s.subtotal, b.subtotal),
-                _row(
-                  '${s.discount}${b.couponCode == null ? '' : ' (${b.couponCode})'}',
-                  -b.discount,
-                  color: Colors.green.shade700,
+                PriceRow(label: s.subtotal, amount: b.subtotal),
+                PriceRow(
+                  label: '${s.discount}${b.couponCode == null ? '' : ' (${b.couponCode})'}',
+                  amount: -b.discount,
+                  color: palette.success,
                 ),
               ],
-              const Divider(),
-              _row(s.total, b.totalPrice, bold: true),
+              const SizedBox(height: Space.xs),
+              const DashedDivider(),
+              const SizedBox(height: Space.xs),
+              PriceRow(label: s.total, amount: b.totalPrice, total: true),
+              const SizedBox(height: Space.s),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: StatusChip(
                   label: b.isPaid ? s.paid : s.unpaid,
-                  color: b.isPaid ? Colors.green.shade700 : Colors.grey,
+                  color: b.isPaid ? palette.success : palette.textSecondary,
+                  icon: b.isPaid ? Icons.check_circle : Icons.payments_outlined,
                 ),
               ),
             ],
           ),
         ),
         if (d.receipt != null)
-          Section(
-            title: s.receipt,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.gutter, vertical: Space.s - 2),
             child: _ReceiptView(receipt: d.receipt!),
           ),
         Section(
           title: s.location,
+          icon: Icons.place_outlined,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text([?b.addressLabel, b.serviceArea].join(' · ')),
-              const SizedBox(height: 8),
-              MapPreview(latitude: b.latitude, longitude: b.longitude, height: 120),
+              AddressTile(
+                label: b.addressLabel ?? b.serviceArea,
+                summary: b.addressLabel == null ? null : b.serviceArea,
+              ),
+              const SizedBox(height: Space.m),
+              MapPreview(latitude: b.latitude, longitude: b.longitude, height: 140),
             ],
           ),
         ),
         if (b.status == BookingStatus.confirmed)
           Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(Space.gutter, Space.s, Space.gutter, 0),
             child: b.canChange
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(s.changeUntil(formatDateTime(b.changeDeadline, locale)), style: text.bodySmall),
-                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(Icons.info_outline, size: 18, color: palette.textSecondary),
+                          const SizedBox(width: Space.s),
+                          Expanded(
+                            child: Text(
+                              s.changeUntil(formatDateTime(b.changeDeadline, locale)),
+                              style: context.text.bodySmall,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: Space.m),
                       Row(
                         children: [
                           Expanded(
@@ -285,11 +346,14 @@ class _BookingScreenState extends State<BookingScreen> {
                               label: Text(s.reschedule),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: Space.m),
                           Expanded(
                             child: OutlinedButton.icon(
                               key: const Key('cancel'),
-                              style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: context.colors.error,
+                                side: BorderSide(color: context.colors.error.withValues(alpha: 0.4), width: 1.5),
+                              ),
                               onPressed: () => _cancel(b),
                               icon: const Icon(Icons.close),
                               label: Text(s.cancelBooking),
@@ -299,82 +363,32 @@ class _BookingScreenState extends State<BookingScreen> {
                       ),
                     ],
                   )
-                : TextButton.icon(
-                    onPressed: () =>
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen())),
-                    icon: const Icon(Icons.support_agent),
-                    label: Text(s.changeClosed),
+                : SurfaceCard(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ContactScreen())),
+                    child: Row(
+                      children: [
+                        IconBadge(icon: Icons.support_agent, color: palette.info),
+                        const SizedBox(width: Space.m),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(s.changeClosed, style: context.text.titleSmall),
+                              Text(s.changeClosedHint, style: context.text.bodySmall),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.adaptive.arrow_forward, size: 18, color: palette.textMuted),
+                      ],
+                    ),
                   ),
           ),
       ],
     );
   }
-
-  Widget _row(String label, double amount, {bool bold = false, Color? color}) {
-    final style = TextStyle(fontWeight: bold ? FontWeight.bold : null, color: color);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          Expanded(child: Text(label, style: style)),
-          Text('${amount < 0 ? '−' : ''}${formatMoney(amount.abs())} ${S.of(context).jod}', style: style),
-        ],
-      ),
-    );
-  }
 }
 
-/// Visit steps with the time each one happened.
-class _Progress extends StatelessWidget {
-  const _Progress({required this.booking});
-
-  final Booking booking;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final locale = Localizations.localeOf(context).languageCode;
-    final b = booking;
-    final steps = <(BookingStatus, DateTime?)>[
-      (BookingStatus.confirmed, null),
-      (BookingStatus.onTheWay, b.onTheWayAt),
-      (BookingStatus.arrived, b.arrivedAt),
-      (BookingStatus.serviceStarted, b.serviceStartedAt),
-      (BookingStatus.completed, b.completedAt),
-    ];
-    if (b.status == BookingStatus.customerUnavailable) {
-      return Row(
-        children: [
-          Icon(Icons.error_outline, color: statusColor(context, b.status)),
-          const SizedBox(width: 8),
-          Expanded(child: Text(s.status(b.status))),
-        ],
-      );
-    }
-    return Column(
-      children: [
-        for (final (status, at) in steps)
-          Builder(
-            builder: (context) {
-              final done = status == BookingStatus.confirmed || at != null;
-              final current = status == b.status;
-              return ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  done ? Icons.check_circle : Icons.radio_button_unchecked,
-                  color: done ? statusColor(context, status) : Colors.grey.shade400,
-                ),
-                title: Text(s.status(status), style: TextStyle(fontWeight: current ? FontWeight.bold : null)),
-                trailing: at == null ? null : Text(formatTime(at, locale)),
-              );
-            },
-          ),
-      ],
-    );
-  }
-}
-
+/// Before and after photos as a grid; tapping one opens a full-screen viewer.
 class _Photos extends StatelessWidget {
   const _Photos({required this.photos});
 
@@ -384,44 +398,109 @@ class _Photos extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final api = AppScope.of(context).api;
-    Widget group(String title, List<Photo> list) => list.isEmpty
-        ? const SizedBox.shrink()
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.labelLarge),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 96,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) => GestureDetector(
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => Dialog(child: InteractiveViewer(child: Image.network(api.absolute(list[i].url)))),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(api.absolute(list[i].url), width: 96, height: 96, fit: BoxFit.cover),
+    final ordered = [...photos.where((p) => !p.isAfter), ...photos.where((p) => p.isAfter)];
+    void open(int index) => Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _PhotoViewer(urls: [for (final p in ordered) api.absolute(p.url)], initial: index),
+      ),
+    );
+    Widget group(String title, bool after) {
+      final list = [
+        for (var i = 0; i < ordered.length; i++)
+          if (ordered[i].isAfter == after) i,
+      ];
+      if (list.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: Space.m),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            StatusChip(label: title, color: after ? context.palette.success : context.palette.textSecondary),
+            const SizedBox(height: Space.s),
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: Space.s,
+              crossAxisSpacing: Space.s,
+              children: [
+                for (final i in list)
+                  Semantics(
+                    button: true,
+                    label: s.photoOf(i + 1, ordered.length),
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      onTap: () => open(i),
+                      child: Hero(
+                        tag: 'photo-${ordered[i].id}',
+                        child: ClipRRect(
+                          borderRadius: Radii.controlAll,
+                          child: PackageImage(url: api.absolute(ordered[i].url), icon: Icons.photo_outlined),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-          );
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        group(s.before, photos.where((p) => !p.isAfter).toList()),
-        group(s.after, photos.where((p) => p.isAfter).toList()),
-      ],
+      children: [group(s.before, false), group(s.after, true)],
     );
   }
 }
 
+class _PhotoViewer extends StatefulWidget {
+  const _PhotoViewer({required this.urls, required this.initial});
+
+  final List<String> urls;
+  final int initial;
+
+  @override
+  State<_PhotoViewer> createState() => _PhotoViewerState();
+}
+
+class _PhotoViewerState extends State<_PhotoViewer> {
+  late final _pages = PageController(initialPage: widget.initial);
+  late int _index = widget.initial;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text(s.photoOf(_index + 1, widget.urls.length), style: const TextStyle(color: Colors.white)),
+      ),
+      body: PageView.builder(
+        controller: _pages,
+        itemCount: widget.urls.length,
+        onPageChanged: (i) => setState(() => _index = i),
+        itemBuilder: (context, i) => InteractiveViewer(
+          maxScale: 4,
+          child: Center(
+            child: PackageImage(url: widget.urls[i], icon: Icons.photo_outlined),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The cash receipt as a paper-style card: logo, number, lines, dashed rule, amount, how and when paid.
 class _ReceiptView extends StatelessWidget {
   const _ReceiptView({required this.receipt});
 
@@ -431,38 +510,57 @@ class _ReceiptView extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final locale = Localizations.localeOf(context).languageCode;
+    final palette = context.palette;
     final r = receipt;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(s.receiptNumber(r.number), textDirection: TextDirection.ltr, textAlign: TextAlign.start),
-            ),
-            if (r.voided) StatusChip(label: s.voided, color: Colors.red),
-          ],
-        ),
-        Text(formatDateTime(r.paidAt, locale), style: Theme.of(context).textTheme.bodySmall),
-        const Divider(),
-        for (final line in r.lines)
+    return SurfaceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Row(
             children: [
-              Expanded(child: Text(line.name)),
-              Text('${line.price < 0 ? '−' : ''}${formatMoney(line.price.abs())}'),
+              const BrandLogo(size: 36, decorative: true),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.receipt, style: context.text.titleMedium),
+                    Text(
+                      s.receiptNumber(r.number),
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.start,
+                      style: context.text.bodySmall!.copyWith(fontFeatures: tabular),
+                    ),
+                  ],
+                ),
+              ),
+              if (r.voided) StatusChip(label: s.voided, color: context.colors.error),
             ],
           ),
-        const Divider(),
-        Row(
-          children: [
-            Expanded(
-              child: Text(s.total, style: const TextStyle(fontWeight: FontWeight.bold)),
-            ),
-            Text('${formatMoney(r.amount)} ${r.currency}', style: const TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: Space.m),
+          const DashedDivider(),
+          const SizedBox(height: Space.s),
+          for (final line in r.lines) PriceRow(label: line.name, amount: line.price),
+          const SizedBox(height: Space.s),
+          const DashedDivider(),
+          const SizedBox(height: Space.s),
+          PriceRow(label: s.total, amount: r.amount, total: true),
+          const SizedBox(height: Space.s),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.xs,
+            children: [
+              StatusChip(label: s.cash, color: palette.success, icon: Icons.payments_outlined),
+              StatusChip(label: formatDateTime(r.paidAt, locale), color: palette.textSecondary, icon: Icons.schedule),
+              StatusChip(label: r.bookingReference, color: palette.textSecondary, icon: Icons.tag),
+            ],
+          ),
+          if (r.collectedBy != null) ...[
+            const SizedBox(height: Space.s),
+            Text(s.collectedBy(r.collectedBy!), style: context.text.bodySmall),
           ],
-        ),
-        if (r.collectedBy != null) Text(s.collectedBy(r.collectedBy!), style: Theme.of(context).textTheme.bodySmall),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -479,7 +577,7 @@ class Stars extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       for (var i = 1; i <= 5; i++)
-        Icon(i <= score ? Icons.star : Icons.star_border, color: Colors.amber.shade700, size: size),
+        Icon(i <= score ? Icons.star_rounded : Icons.star_outline_rounded, color: context.palette.gold, size: size),
     ],
   );
 }
@@ -527,14 +625,15 @@ class _RatingSheetState extends State<RatingSheet> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final palette = context.palette;
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(s.rateHint, style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
+          Text(s.rateHint, style: context.text.titleLarge, textAlign: TextAlign.center),
+          const SizedBox(height: Space.l),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -542,23 +641,38 @@ class _RatingSheetState extends State<RatingSheet> {
                 IconButton(
                   key: Key('star-$i'),
                   tooltip: S.of(context).stars(i),
-                  iconSize: 40,
+                  iconSize: 44,
                   onPressed: () => setState(() {
                     _score = i;
                   }),
-                  icon: Icon(i <= _score ? Icons.star : Icons.star_border, color: Colors.amber.shade700),
+                  icon: AnimatedScale(
+                    scale: i <= _score ? 1.12 : 1,
+                    duration: Motion.of(context, Motion.fast),
+                    child: Icon(
+                      i <= _score ? Icons.star_rounded : Icons.star_outline_rounded,
+                      color: i <= _score ? palette.gold : palette.textMuted,
+                    ),
+                  ),
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(
+            height: 24,
+            child: Text(
+              s.ratingWord(_score),
+              textAlign: TextAlign.center,
+              style: context.text.titleSmall!.copyWith(color: palette.textSecondary),
+            ),
+          ),
+          const SizedBox(height: Space.m),
           TextField(
             controller: _comment,
             maxLength: 500,
             maxLines: 3,
             decoration: InputDecoration(labelText: s.comment),
           ),
-          const SizedBox(height: 8),
-          FilledButton(onPressed: _score == 0 || _busy ? null : _send, child: Text(s.send)),
+          const SizedBox(height: Space.s),
+          PrimaryButton(label: s.send, loading: _busy, onPressed: _score == 0 ? null : _send),
         ],
       ),
     );
@@ -633,52 +747,30 @@ class _RescheduleScreenState extends State<RescheduleScreen> {
     final today = DateTime.utc(now.year, now.month, now.day);
     return Scaffold(
       appBar: AppBar(title: Text(s.reschedule)),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: FilledButton(
-            onPressed: _slot == null || _busy ? null : _save,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            child: Text(s.save),
-          ),
-        ),
+      bottomNavigationBar: StickyCtaBar(
+        subtitle: formatDay(_day, locale),
+        title: Text(_slot == null ? s.noTimeYet : formatTime(_slot!.startsAt, locale), style: context.text.titleMedium),
+        button: PrimaryButton(label: s.save, expand: false, loading: _busy, onPressed: _slot == null ? null : _save),
       ),
       body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.only(top: Space.l, bottom: Space.xl),
         children: [
-          SizedBox(
-            height: 64,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              scrollDirection: Axis.horizontal,
-              itemCount: bookingDays,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final day = today.add(Duration(days: i));
-                return ChoiceChip(
-                  label: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        i == 0
-                            ? s.today
-                            : i == 1
-                            ? s.tomorrow
-                            : formatWeekday(day, locale),
-                      ),
-                      Text(formatShortDate(day, locale)),
-                    ],
-                  ),
-                  selected: day == _day,
-                  onSelected: (_) => setState(() {
-                    _day = day;
-                    _slot = null;
-                    _availability = _load();
-                  }),
-                );
-              },
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+            child: Text(s.chooseDay, style: context.text.titleSmall),
           ),
+          const SizedBox(height: Space.s),
+          DayStrip(
+            first: today,
+            count: bookingDays,
+            selected: _day,
+            onSelected: (day) => setState(() {
+              _day = day;
+              _slot = null;
+              _availability = _load();
+            }),
+          ),
+          const SizedBox(height: Space.m),
           FutureBuilder(
             future: _availability,
             builder: (context, snapshot) => AsyncView(
@@ -686,25 +778,21 @@ class _RescheduleScreenState extends State<RescheduleScreen> {
               onRetry: () => setState(() {
                 _availability = _load();
               }),
+              loading: const SkeletonList(count: 1, itemHeight: 160),
               builder: (availability) {
                 final slots = availability.slots.where((x) => x.startsAt != widget.booking.startsAt).toList();
                 return Section(
                   title: s.chooseTime,
+                  icon: Icons.schedule,
                   child: slots.isEmpty
-                      ? Text(s.noSlots)
-                      : Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final slot in slots)
-                              ChoiceChip(
-                                label: Text(formatTime(slot.startsAt, locale)),
-                                selected: _slot?.startsAt == slot.startsAt,
-                                onSelected: (_) => setState(() {
-                                  _slot = slot;
-                                }),
-                              ),
-                          ],
+                      ? EmptyState(icon: Icons.event_busy, title: s.noSlots, message: s.tryAnotherDay, compact: true)
+                      : SlotGrid(
+                          slots: slots,
+                          selected: _slot?.startsAt,
+                          keyPrefix: 'slot-${widget.booking.id}-',
+                          onSelected: (slot) => setState(() {
+                            _slot = slot;
+                          }),
                         ),
                 );
               },

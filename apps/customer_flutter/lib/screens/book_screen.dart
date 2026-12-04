@@ -855,7 +855,7 @@ class _BookScreenState extends State<BookScreen> {
                       color: palette.success,
                     ),
                     const SizedBox(height: Space.xs),
-                    const _DashedDivider(),
+                    const DashedDivider(),
                     const SizedBox(height: Space.xs),
                   ],
                   PriceRow(label: s.total, amount: quote.total, total: true),
@@ -1016,27 +1016,4 @@ class _CoveredMap extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DashedDivider extends StatelessWidget {
-  const _DashedDivider();
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final count = (constraints.maxWidth / 8).floor();
-      return Row(
-        children: [
-          for (var i = 0; i < count; i++)
-            Expanded(
-              child: Container(
-                height: 1.2,
-                margin: const EdgeInsets.symmetric(horizontal: 2),
-                color: context.palette.border,
-              ),
-            ),
-        ],
-      );
-    },
-  );
 }
