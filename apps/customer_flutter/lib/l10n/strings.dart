@@ -167,6 +167,34 @@ class S {
   String bookedHint(String ref) =>
       _('رقم الحجز $ref. سنرسل لك تذكيراً قبل الموعد.', 'Booking $ref. We’ll remind you before the visit.');
   String get viewBooking => _('عرض الحجز', 'View booking');
+  String get stepWhere => _('الموقع', 'Place');
+  String get stepWhat => _('الخدمة', 'Service');
+  String get stepWhen => _('الموعد', 'Time');
+  String get stepReview => _('التأكيد', 'Confirm');
+  String stepOf(int step, int total, String name) => _('الخطوة $step من $total: $name', 'Step $step of $total: $name');
+  String carsSelected(int n) => ar
+      ? (n == 1
+            ? 'سيارة واحدة'
+            : n == 2
+            ? 'سيارتان'
+            : '$n سيارات')
+      : (n == 1 ? '1 car' : '$n cars');
+  String get noLocationYet => _('لم يتم اختيار موقع', 'No location yet');
+  String get noTimeYet => _('اختر وقتاً', 'Pick a time');
+  String get otherPlace => _('مكان آخر', 'Somewhere else');
+  String get pinLocationHint => _('حرّك الخريطة إلى مكان السيارة', 'Move the map to where the car is');
+  String get addAddressHint => _('احفظه لحجوزاتك القادمة', 'Save it for next time');
+  String get tryAnotherDay => _('جرّب يوماً آخر من الأعلى', 'Try another day above');
+  String plusMinutes(int n) => _('+$n د', '+$n min');
+  String get cashNote => _('💵 ادفع نقداً للفريق بعد انتهاء الخدمة', '💵 Pay cash to the team after the service');
+  String get changeNote => _(
+    'يمكنك تغيير الموعد أو الإلغاء مجاناً من صفحة الحجز حتى الموعد المحدد فيها',
+    'You can reschedule or cancel for free from the booking page, until the time shown there',
+  );
+  String get bookingSummary => _('ملخص الحجز', 'Booking summary');
+  String get bookedTitle => _('تم تأكيد حجزك', 'Your booking is confirmed');
+  String bookedReferences(int n) => n == 1 ? _('رقم الحجز', 'Booking number') : _('أرقام الحجوزات', 'Booking numbers');
+  String get backHome => _('العودة للرئيسية', 'Back to home');
   String get today => _('اليوم', 'Today');
   String get tomorrow => _('غداً', 'Tomorrow');
 

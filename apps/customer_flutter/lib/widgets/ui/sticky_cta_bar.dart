@@ -39,7 +39,10 @@ class StickyCtaBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: Space.m),
-                Flexible(child: button),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.62),
+                  child: button,
+                ),
               ] else
                 Expanded(child: button),
             ],

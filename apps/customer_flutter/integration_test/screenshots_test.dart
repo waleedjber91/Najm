@@ -172,6 +172,39 @@ Future<void> ensureData() async {
   }
 }
 
+Finder keyStartingWith(String prefix) =>
+    find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith(prefix));
+
+Future<void> checkout() async {
+  for (final code in ['ar', 'en']) {
+    await language(code);
+    await tab(0);
+    await tap(find.byKey(const Key('bookNow')), ms: 3000);
+    await shot('checkout-1-where-$code');
+    await tap(find.byKey(const Key('next')), ms: 2500);
+    await tap(keyStartingWith('package-'), ms: 1200);
+    await shot('checkout-2-what-$code');
+    await tap(find.byKey(const Key('next')), ms: 2500);
+    for (var d = 0; d < 7 && keyStartingWith('slot-').evaluate().isEmpty; d++) {
+      await tap(find.byKey(Key('day-$d')), ms: 2500);
+    }
+    await tap(keyStartingWith('slot-'), ms: 1000);
+    await shot('checkout-3-when-$code');
+    await tap(find.byKey(const Key('next')), ms: 3000);
+    await shot('checkout-4-review-$code');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await shot('checkout-4-review-$code-2');
+    if (code == 'en') {
+      await tap(find.byKey(const Key('next')), ms: 3500);
+      await shot('checkout-5-success-$code');
+      await back();
+      await wait(2000);
+    } else {
+      await back();
+    }
+  }
+}
+
 Future<void> home() async {
   for (final code in ['ar', 'en']) {
     await language(code);
@@ -232,6 +265,7 @@ void main() {
     await signIn();
     await ensureData();
     if (groups.contains('home')) await home();
+    if (groups.contains('checkout')) await checkout();
     if (groups.contains('gallery')) await gallery();
   }, timeout: const Timeout(Duration(minutes: 15)));
 }

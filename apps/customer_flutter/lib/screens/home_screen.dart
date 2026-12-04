@@ -11,6 +11,7 @@ import '../widgets/feedback.dart';
 import '../widgets/language_switch.dart';
 import 'addresses_screen.dart';
 import 'book_screen.dart';
+import 'booking_success_screen.dart';
 import 'booking_screen.dart';
 import 'contact_screen.dart';
 import 'gallery_screen.dart';
@@ -50,17 +51,10 @@ class _HomeScreenState extends State<HomeScreen> {
         .push<List<Booking>>(MaterialPageRoute(builder: (_) => BookScreen(packageId: packageId)));
     if (bookings == null || bookings.isEmpty || !mounted) return;
     _changes.changed();
-    final s = S.of(context);
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: Icon(Icons.check_circle, color: Colors.green.shade700, size: 48),
-        title: Text(s.booked),
-        content: Text(s.bookedHint(bookings.map((b) => b.reference).join(', '))),
-        actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(s.viewBooking))],
-      ),
-    );
-    if (!mounted) return;
+    final view = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => BookingSuccessScreen(bookings: bookings)));
+    if (!mounted || view != true) return;
     if (bookings.length == 1) {
       await _open(bookings.first.id);
     } else {

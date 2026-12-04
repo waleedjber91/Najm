@@ -117,7 +117,7 @@ void main() {
     expect(find.text('رمز الخصم غير صالح.'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('coupon')), 'TEN');
     await tapText(tester, 'Apply');
-    expect(find.text('7.650 JOD'), findsOneWidget);
+    expect(find.text('7.650 JOD'), findsWidgets); // summary card and the bottom bar
 
     await tester.tap(find.byKey(const Key('next')));
     await tester.pumpAndSettle();
