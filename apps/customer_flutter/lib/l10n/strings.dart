@@ -110,6 +110,15 @@ class S {
   String get year => _('سنة الصنع', 'Year');
   String get plateNumber => _('رقم اللوحة', 'Plate number');
   String get plateHint => _('مثال: 12-34567', 'e.g. 12-34567');
+  String get carDetails => _('بيانات السيارة', 'Car details');
+  String get more => _('المزيد', 'More');
+  String get placeHome => _('المنزل', 'Home');
+  String get work => _('العمل', 'Work');
+  String get other => _('أخرى', 'Other');
+  String get placeDetails => _('تفاصيل المكان', 'Place details');
+  String get forTheTeam => _('للفريق', 'For the team');
+  String get contactHint => _('نحن هنا للمساعدة', 'We’re here to help');
+  String get emailUs => _('راسلنا', 'Email');
 
   // addresses
   String get myAddresses => _('عناويني', 'My addresses');

@@ -4,6 +4,7 @@ import '../api/models.dart';
 import '../app_state.dart';
 import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
+import '../widgets/ui/ui.dart';
 
 /// The customer's cars: add, edit, remove, default.
 class VehiclesScreen extends StatefulWidget {
@@ -61,41 +62,43 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
         builder: (context, snapshot) => AsyncView(
           snapshot: snapshot,
           onRetry: _refresh,
+          loading: const Padding(
+            padding: EdgeInsets.only(top: Space.s),
+            child: SkeletonList(count: 2, itemHeight: 76),
+          ),
           builder: (vehicles) => RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.only(bottom: 96),
+              padding: const EdgeInsets.fromLTRB(Space.gutter, Space.s, Space.gutter, 96),
               children: [
-                if (vehicles.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(48),
-                    child: Center(child: Text(s.noVehicles)),
-                  ),
+                if (vehicles.isEmpty) EmptyState(icon: Icons.directions_car_outlined, title: s.noVehicles),
                 for (final v in vehicles)
-                  ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.directions_car)),
-                    title: Text('${v.title} · ${v.year}'),
-                    subtitle: Text('${v.category.name} · ${v.color.name} · ${v.plateNumber}'),
-                    onTap: () => _edit(v),
-                    trailing: PopupMenuButton<String>(
-                      itemBuilder: (_) => [
-                        PopupMenuItem(value: 'edit', child: Text(s.edit)),
-                        if (!v.isDefault) PopupMenuItem(value: 'default', child: Text(s.makeDefault)),
-                        PopupMenuItem(value: 'delete', child: Text(s.delete)),
-                      ],
-                      onSelected: (action) async {
-                        switch (action) {
-                          case 'edit':
-                            await _edit(v);
-                          case 'default':
-                            await _act(() => api.setDefaultVehicle(v.id));
-                          case 'delete':
-                            if (await confirm(context, s.confirmDelete)) await _act(() => api.deleteVehicle(v.id));
-                        }
-                      },
-                      child: v.isDefault
-                          ? Chip(label: Text(s.defaultLabel), visualDensity: VisualDensity.compact)
-                          : const Icon(Icons.more_vert),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Space.m),
+                    child: SurfaceCard(
+                      onTap: () => _edit(v),
+                      padding: const EdgeInsetsDirectional.fromSTEB(Space.m, Space.m, Space.xs, Space.m),
+                      child: VehicleTile(
+                        vehicle: v,
+                        trailing: PopupMenuButton<String>(
+                          tooltip: s.more,
+                          itemBuilder: (_) => [
+                            PopupMenuItem(value: 'edit', child: Text(s.edit)),
+                            if (!v.isDefault) PopupMenuItem(value: 'default', child: Text(s.makeDefault)),
+                            PopupMenuItem(value: 'delete', child: Text(s.delete)),
+                          ],
+                          onSelected: (action) async {
+                            switch (action) {
+                              case 'edit':
+                                await _edit(v);
+                              case 'default':
+                                await _act(() => api.setDefaultVehicle(v.id));
+                              case 'delete':
+                                if (await confirm(context, s.confirmDelete)) await _act(() => api.deleteVehicle(v.id));
+                            }
+                          },
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -194,6 +197,9 @@ class _VehicleFormState extends State<VehicleForm> {
     final s = S.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(widget.vehicle == null ? s.addVehicle : s.editVehicle)),
+      bottomNavigationBar: StickyCtaBar(
+        button: PrimaryButton(label: s.save, loading: _busy, onPressed: _save),
+      ),
       body: FutureBuilder(
         future: _lookups,
         builder: (context, snapshot) => AsyncView(
@@ -204,8 +210,49 @@ class _VehicleFormState extends State<VehicleForm> {
           builder: (lookups) {
             final (categories, makes, colors) = lookups;
             return ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(Space.gutter, Space.s, Space.gutter, Space.xl),
               children: [
+                // The plate, styled like the real one.
+                Center(
+                  child: Container(
+                    width: 280,
+                    padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.xs),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: Radii.controlAll,
+                      border: Border.all(color: NajmColors.text, width: 2.5),
+                      boxShadow: context.palette.softShadow,
+                    ),
+                    child: TextField(
+                      key: const Key('plate'),
+                      controller: _plate,
+                      textAlign: TextAlign.center,
+                      textDirection: TextDirection.ltr,
+                      keyboardType: TextInputType.visiblePassword,
+                      style: context.text.headlineMedium!.copyWith(
+                        color: NajmColors.text,
+                        fontFeatures: tabular,
+                        letterSpacing: 2,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: s.plateNumber,
+                        hintText: s.plateHint,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        floatingLabelAlignment: FloatingLabelAlignment.center,
+                        labelStyle: context.text.bodySmall!.copyWith(color: NajmColors.textSecondary),
+                        floatingLabelStyle: context.text.bodySmall!.copyWith(color: NajmColors.textSecondary),
+                        hintStyle: context.text.titleMedium!.copyWith(color: NajmColors.textMuted),
+                      ),
+                    ),
+                  ),
+                ),
+                SectionHeader(
+                  title: s.carDetails,
+                  padding: const EdgeInsetsDirectional.only(top: Space.xl, bottom: Space.m),
+                ),
                 _dropdown(
                   s.vehicleCategory,
                   categories,
@@ -215,7 +262,7 @@ class _VehicleFormState extends State<VehicleForm> {
                   }),
                   key: const Key('category'),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: Space.m),
                 _dropdown(s.make, makes, _makeId, (v) {
                   setState(() {
                     _makeId = v;
@@ -223,7 +270,7 @@ class _VehicleFormState extends State<VehicleForm> {
                     _models = v == null ? null : AppScope.of(context).api.models(v);
                   });
                 }, key: const Key('make')),
-                const SizedBox(height: 12),
+                const SizedBox(height: Space.m),
                 FutureBuilder(
                   key: ValueKey(_makeId),
                   future: _models,
@@ -237,17 +284,7 @@ class _VehicleFormState extends State<VehicleForm> {
                     key: const Key('model'),
                   ),
                 ),
-                const SizedBox(height: 12),
-                _dropdown(
-                  s.color,
-                  colors,
-                  _colorId,
-                  (v) => setState(() {
-                    _colorId = v;
-                  }),
-                  key: const Key('color'),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: Space.m),
                 TextField(
                   key: const Key('year'),
                   controller: _year,
@@ -255,15 +292,27 @@ class _VehicleFormState extends State<VehicleForm> {
                   maxLength: 4,
                   decoration: InputDecoration(labelText: s.year, counterText: ''),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('plate'),
-                  controller: _plate,
-                  textDirection: TextDirection.ltr,
-                  decoration: InputDecoration(labelText: s.plateNumber, hintText: s.plateHint),
+                SectionHeader(
+                  title: s.color,
+                  padding: const EdgeInsetsDirectional.only(top: Space.xl, bottom: Space.m),
                 ),
-                const SizedBox(height: 24),
-                FilledButton(onPressed: _busy ? null : _save, child: Text(s.save)),
+                Wrap(
+                  key: const Key('color'),
+                  spacing: Space.s,
+                  runSpacing: Space.s,
+                  children: [
+                    for (final c in colors)
+                      ChoiceChip(
+                        avatar: _Swatch(color: swatchFor(c.name)),
+                        label: Text(c.name),
+                        showCheckmark: false,
+                        selected: _colorId == c.id,
+                        onSelected: (_) => setState(() {
+                          _colorId = c.id;
+                        }),
+                      ),
+                  ],
+                ),
               ],
             );
           },
@@ -271,4 +320,43 @@ class _VehicleFormState extends State<VehicleForm> {
       ),
     );
   }
+}
+
+/// A best guess at a colour from its name (English or Arabic); null when unknown.
+Color? swatchFor(String name) {
+  final n = name.toLowerCase();
+  bool any(List<String> words) => words.any(n.contains);
+  if (any(['white', 'أبيض', 'ابيض', 'بيضاء'])) return Colors.white;
+  if (any(['black', 'أسود', 'اسود'])) return const Color(0xFF111111);
+  if (any(['silver', 'فضي'])) return const Color(0xFFC0C6CC);
+  if (any(['grey', 'gray', 'رمادي', 'سكني'])) return const Color(0xFF7B8794);
+  if (any(['blue', 'أزرق', 'ازرق', 'كحلي', 'navy'])) return const Color(0xFF1E4FD8);
+  if (any(['red', 'أحمر', 'احمر'])) return const Color(0xFFD62828);
+  if (any(['green', 'أخضر', 'اخضر'])) return const Color(0xFF2E7D32);
+  if (any(['gold', 'ذهبي'])) return const Color(0xFFD4AF37);
+  if (any(['beige', 'بيج'])) return const Color(0xFFE3D5B8);
+  if (any(['brown', 'بني'])) return const Color(0xFF6D4C41);
+  if (any(['yellow', 'أصفر', 'اصفر'])) return const Color(0xFFF5C400);
+  if (any(['orange', 'برتقالي'])) return const Color(0xFFF57C00);
+  return null;
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({required this.color});
+
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 18,
+    height: 18,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: color,
+      gradient: color == null
+          ? const SweepGradient(colors: [Colors.red, Colors.yellow, Colors.green, Colors.blue, Colors.red])
+          : null,
+      border: Border.all(color: context.palette.border, width: 1.5),
+    ),
+  );
 }
