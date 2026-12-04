@@ -9,12 +9,15 @@ import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:najm_customer/api/api_client.dart';
+import 'package:najm_customer/api/models.dart';
 import 'package:najm_customer/api/token_store.dart';
 import 'package:najm_customer/app_state.dart';
 import 'package:najm_customer/config.dart';
+import 'package:najm_customer/format.dart';
 import 'package:najm_customer/main.dart';
 
 const _shots = String.fromEnvironment('SHOTS', defaultValue: 'gallery');
+const _theme = String.fromEnvironment('THEME', defaultValue: 'light');
 const _mobile = String.fromEnvironment('MOBILE', defaultValue: '0791112233');
 
 late IntegrationTestWidgetsFlutterBinding binding;
@@ -29,9 +32,10 @@ Future<void> wait([int ms = 1500]) async {
   }
 }
 
+/// Screenshot named `<name>` (light) or `<name>-dark` when the simulator is in dark mode (`THEME=dark`).
 Future<void> shot(String name) async {
   await wait(600);
-  await binding.takeScreenshot(name);
+  await binding.takeScreenshot(_theme == 'dark' ? '$name-dark' : name);
 }
 
 Future<void> tap(Finder finder, {int ms = 1200}) async {
@@ -103,11 +107,93 @@ Future<void> signInShots() async {
   await language('ar');
 }
 
-Future<void> tab(IconData icon) async => tap(find.byIcon(icon), ms: 2000);
+/// Gives the test customer a car, an address and an upcoming booking, through the public API.
+Future<void> ensureData() async {
+  final api = state.api;
+  var vehicles = await api.vehicles();
+  if (vehicles.isEmpty) {
+    final category = (await api.vehicleCategories()).first;
+    final makes = await api.makes();
+    final make = makes.firstWhere(
+      (m) => m.name.contains('Toyota') || m.name.contains('تويوتا'),
+      orElse: () => makes.first,
+    );
+    final model = (await api.models(make.id)).first;
+    final color = (await api.colors()).first;
+    await api.saveVehicle(null, {
+      'vehicleCategoryId': category.id,
+      'makeId': make.id,
+      'modelId': model.id,
+      'colorId': color.id,
+      'year': 2022,
+      'plateNumber': '12-34567',
+    });
+    vehicles = await api.vehicles();
+  }
+  var addresses = await api.addresses();
+  if (addresses.isEmpty) {
+    await api.saveAddress(null, {
+      'label': 'Home',
+      'latitude': 31.95,
+      'longitude': 35.875,
+      'street': 'Abdoun Circle',
+      'buildingNumber': '7',
+    });
+    addresses = await api.addresses();
+  }
+  if ((await api.bookings()).isNotEmpty) return;
+  final vehicle = vehicles.first;
+  final package = (await api.packages(vehicleCategoryId: vehicle.category.id)).first;
+  final now = businessNow();
+  for (var d = 1; d <= 7; d++) {
+    final day = DateTime.utc(now.year, now.month, now.day).add(Duration(days: d));
+    final availability = await api.availability(
+      date: isoDate(day),
+      latitude: addresses.first.latitude,
+      longitude: addresses.first.longitude,
+      vehicleCategoryId: vehicle.category.id,
+      packageId: package.id,
+      extraIds: const [],
+    );
+    if (availability.slots.isEmpty) continue;
+    await api.book(
+      location: BookingLocation.address(addresses.first),
+      items: [
+        BookingItem(
+          vehicle: vehicle,
+          package: package,
+          extras: const [],
+          slot: availability.slots[availability.slots.length ~/ 2],
+        ),
+      ],
+      idempotencyKey: ApiClient.newIdempotencyKey(),
+    );
+    return;
+  }
+}
+
+Future<void> home() async {
+  for (final code in ['ar', 'en']) {
+    await language(code);
+    await tab(0);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await wait(2500);
+    await shot('home-$code');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -700));
+    await shot('home-$code-2');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await shot('home-$code-3');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await wait(800);
+  }
+}
+
+/// Bottom navigation tab by position (0 = Home … last = Account).
+Future<void> tab(int index) async => tap(find.byType(NavigationDestination).at(index), ms: 2000);
 
 Future<void> gallery() async {
   await language('ar');
-  await tab(Icons.person_outline);
+  await tab(3);
   await tester.longPress(find.byKey(const Key('version')));
   await wait(2000);
   final list = find.byType(Scrollable).first;
@@ -144,6 +230,8 @@ void main() {
     final groups = _shots.split(',');
     if (groups.contains('signin')) await signInShots();
     await signIn();
+    await ensureData();
+    if (groups.contains('home')) await home();
     if (groups.contains('gallery')) await gallery();
   }, timeout: const Timeout(Duration(minutes: 15)));
 }

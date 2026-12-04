@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../api/models.dart';
 import '../app_state.dart';
 import '../config.dart';
-import '../widgets/brand_logo.dart';
 import '../design/tokens.dart';
 import '../format.dart';
 import '../l10n/strings.dart';
@@ -15,12 +14,9 @@ import 'book_screen.dart';
 import 'booking_screen.dart';
 import 'contact_screen.dart';
 import 'gallery_screen.dart';
+import 'home/booking_changes.dart';
+import 'home/home_tab.dart';
 import 'vehicles_screen.dart';
-
-/// Signals that bookings changed (new booking, cancel, …) so every tab reloads.
-class BookingChanges extends ChangeNotifier {
-  void changed() => notifyListeners();
-}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -86,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
       body: IndexedStack(
         index: _tab,
         children: [
-          _HomeTab(changes: _changes, onBook: _book, onOpen: _open),
+          HomeTab(changes: _changes, onBook: _book, onOpen: _open),
           _BookingsTab(changes: _changes, onOpen: _open, onBook: _book),
           _NotificationsTab(
             key: _notifications,
@@ -118,188 +114,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           NavigationDestination(icon: const Icon(Icons.person_outline), label: s.account),
         ],
-      ),
-    );
-  }
-}
-
-// ---------- home ----------
-
-class _HomeTab extends StatefulWidget {
-  const _HomeTab({required this.changes, required this.onBook, required this.onOpen});
-
-  final BookingChanges changes;
-  final Future<void> Function([String? packageId]) onBook;
-  final Future<void> Function(String bookingId) onOpen;
-
-  @override
-  State<_HomeTab> createState() => _HomeTabState();
-}
-
-class _HomeTabState extends State<_HomeTab> {
-  Future<List<ServicePackage>>? _packages;
-  Future<List<Booking>>? _upcoming;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.changes.addListener(_reloadBookings);
-  }
-
-  @override
-  void dispose() {
-    widget.changes.removeListener(_reloadBookings);
-    super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Reload on language change too (names come translated from the server).
-    final api = AppScope.of(context).api;
-    _packages = api.packages();
-    _upcoming ??= api.bookings();
-  }
-
-  void _reloadBookings() => setState(() {
-    _upcoming = AppScope.of(context).api.bookings();
-  });
-
-  Future<void> _refresh() async {
-    final api = AppScope.of(context).api;
-    setState(() {
-      _packages = api.packages();
-      _upcoming = api.bookings();
-    });
-    await Future.wait([_packages!, _upcoming!]).then((_) {}, onError: (_) {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const BrandLogo(size: 32, decorative: true),
-            const SizedBox(width: 10),
-            Text(AppScope.of(context).appName),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('bookNow'),
-        onPressed: widget.onBook,
-        icon: const Icon(Icons.local_car_wash),
-        label: Text(s.bookNow),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 96),
-          children: [
-            FutureBuilder(
-              future: _upcoming,
-              builder: (context, snapshot) {
-                final next = snapshot.data?.firstOrNull;
-                if (next == null) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.nextBooking, style: theme.textTheme.titleSmall),
-                      BookingCard(booking: next, onTap: () => widget.onOpen(next.id)),
-                    ],
-                  ),
-                );
-              },
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text(s.ourServices, style: theme.textTheme.titleMedium),
-            ),
-            FutureBuilder(
-              future: _packages,
-              builder: (context, snapshot) => AsyncView(
-                snapshot: snapshot,
-                onRetry: _refresh,
-                builder: (packages) => packages.isEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Center(child: Text(s.noServices)),
-                      )
-                    : Column(
-                        children: [
-                          for (final p in packages) _PackageCard(package: p, onBook: () => widget.onBook(p.id)),
-                        ],
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PackageCard extends StatelessWidget {
-  const _PackageCard({required this.package, required this.onBook});
-
-  final ServicePackage package;
-  final VoidCallback onBook;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    final text = Theme.of(context).textTheme;
-    final from = package.fromPrice;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onBook,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (package.imageUrl != null)
-              Image.network(
-                package.imageUrl!,
-                height: 140,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text(package.name, style: text.titleMedium)),
-                      if (from != null) Text(s.fromPrice(formatMoney(from)), style: text.titleSmall),
-                    ],
-                  ),
-                  if (package.description != null)
-                    Padding(padding: const EdgeInsets.only(top: 4), child: Text(package.description!)),
-                  if (package.features.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    for (final f in package.features)
-                      Row(
-                        children: [
-                          Icon(Icons.check, size: 16, color: Colors.green.shade700),
-                          const SizedBox(width: 6),
-                          Expanded(child: Text(f, style: text.bodySmall)),
-                        ],
-                      ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

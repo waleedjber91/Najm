@@ -75,6 +75,28 @@ class S {
   String get extras => _('إضافات', 'Extras');
   String get noServices => _('لا توجد خدمات متاحة حالياً', 'No services available right now');
   String get nextBooking => _('حجزك القادم', 'Your next booking');
+  String greeting(int hour, String? name) {
+    final morning = hour < 12;
+    if (name == null || name.trim().isEmpty) {
+      return morning ? _('صباح الخير', 'Good morning') : _('مساء الخير', 'Good evening');
+    }
+    final first = name.trim().split(' ').first;
+    return morning ? _('صباح الخير، $first', 'Good morning, $first') : _('مساء الخير، $first', 'Good evening, $first');
+  }
+
+  String get heroSubtitle =>
+      _('نأتي إلى سيارتك أينما كانت، وتدفع نقداً بعد الخدمة', 'We come to your car. Pay cash after the service');
+  String get servicesHint => _('اختر الباقة المناسبة لسيارتك', 'Pick the right package for your car');
+  String get allServices => _('كل الخدمات', 'All services');
+  String get whyUs => _('لماذا نحن؟', 'Why us?');
+  String get whyComeToYou => _('نأتي إليك', 'We come to you');
+  String get whyComeToYouHint => _('في البيت أو العمل', 'At home or at work');
+  String get whyCash => _('الدفع بعد الخدمة', 'Pay after the service');
+  String get whyCashHint => _('نقداً عند الانتهاء', 'In cash when it’s done');
+  String get whyTeam => _('فريق مدرّب', 'Trained team');
+  String get whyTeamHint => _('عناية بكل التفاصيل', 'Care for every detail');
+  String get whyEco => _('منتجات آمنة', 'Safe products');
+  String get whyEcoHint => _('لطيفة على سيارتك والبيئة', 'Gentle on your car and the planet');
 
   // vehicles
   String get myVehicles => _('سياراتي', 'My cars');
