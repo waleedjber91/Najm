@@ -38,7 +38,21 @@ public sealed record BookingActor(Guid? UserId, ActorRole Role)
     public static BookingActor Customer(Guid userId) => new(userId, ActorRole.Customer);
 
     public static BookingActor Admin(Guid userId) => new(userId, ActorRole.Admin);
+
+    public static BookingActor Employee(Guid userId) => new(userId, ActorRole.Employee);
 }
+
+/// <summary>
+/// The arrival check: where the employee's phone was when they marked Arrived, and how far that is from the booking pin.
+/// <c>Overridden</c> means an admin confirmed the arrival without a valid GPS fix (with a reason).
+/// </summary>
+public sealed record ArrivalCheck(
+    double? Latitude,
+    double? Longitude,
+    double? AccuracyMeters,
+    double? DistanceMeters,
+    bool Overridden,
+    string? OverrideReason);
 
 public enum BookingLineKind
 {
@@ -274,6 +288,16 @@ public sealed class Booking
 
     public string? CancellationReason { get; private set; }
 
+    public DateTimeOffset? OnTheWayAt { get; private set; }
+
+    public DateTimeOffset? ArrivedAt { get; private set; }
+
+    public DateTimeOffset? ServiceStartedAt { get; private set; }
+
+    public DateTimeOffset? CompletedAt { get; private set; }
+
+    public ArrivalCheck? Arrival { get; private set; }
+
     /// <summary>PostgreSQL xmin; guards concurrent edits.</summary>
     public uint Version { get; private set; }
 
@@ -379,6 +403,53 @@ public sealed class Booking
         NeedsAttention = false;
         AttentionReason = null;
         UpdatedAt = now;
+    }
+
+    // ---- service workflow (employee) ----
+
+    public void StartTrip(BookingActor actor, DateTimeOffset now)
+    {
+        ChangeStatus(BookingStatus.OnTheWay, actor, null, now);
+        OnTheWayAt = now;
+    }
+
+    public void Arrive(ArrivalCheck check, BookingActor actor, DateTimeOffset now)
+    {
+        ChangeStatus(BookingStatus.Arrived, actor, check.OverrideReason, now);
+        OnTheWayAt ??= now;
+        ArrivedAt = now;
+        Arrival = check;
+    }
+
+    public void StartService(BookingActor actor, DateTimeOffset now)
+    {
+        ChangeStatus(BookingStatus.ServiceStarted, actor, null, now);
+        ServiceStartedAt = now;
+    }
+
+    public void Complete(BookingActor actor, DateTimeOffset now)
+    {
+        ChangeStatus(BookingStatus.Completed, actor, null, now);
+        CompletedAt = now;
+    }
+
+    /// <summary>The employee arrived but could not reach the customer or vehicle.</summary>
+    public void MarkCustomerUnavailable(BookingActor actor, string reason, DateTimeOffset now) =>
+        ChangeStatus(BookingStatus.CustomerUnavailable, actor, reason, now);
+
+    /// <summary>Set by the Payments module when cash is recorded or a payment is voided.</summary>
+    public void SetPaymentStatus(PaymentStatus status, DateTimeOffset now)
+    {
+        PaymentStatus = status;
+        UpdatedAt = now;
+    }
+
+    private void ChangeStatus(BookingStatus to, BookingActor actor, string? reason, DateTimeOffset now)
+    {
+        var from = Status;
+        Status = to;
+        UpdatedAt = now;
+        _statusHistory.Add(BookingStatusChange.Create(Id, from, to, actor, reason, now));
     }
 
     /// <summary>Automatic re-planning failed; the current assignment stays until an admin resolves it.</summary>

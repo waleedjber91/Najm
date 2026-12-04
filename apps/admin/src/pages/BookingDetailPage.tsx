@@ -16,7 +16,7 @@ import {
   Select,
 } from '@mantine/core';
 import { DatePickerInput, TimeInput } from '@mantine/dates';
-import { IconAlertTriangle, IconCalendarTime, IconMapPin, IconUserCheck, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCalendarTime, IconMapPin, IconMapPinCheck, IconUserCheck, IconX } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,10 +26,11 @@ import type { AdminBooking, Employee } from '../api/types';
 import { BookingStatusBadge } from '../components/bookings';
 import { attentionReason } from '../lib/bookings';
 import { QueryState } from '../components/common';
+import { PaymentCard, PhotosCard, VisitCard } from '../components/visit';
 import { notifyError, notifySaved } from '../lib/feedback';
 import { businessIso, businessToday, formatDateTime, formatMoney, formatTime, inBusinessTime } from '../lib/format';
 
-type Action = 'assign' | 'reschedule' | 'cancel' | null;
+type Action = 'assign' | 'reschedule' | 'cancel' | 'arrival' | null;
 
 export function BookingDetailPage() {
   const { id = '' } = useParams();
@@ -47,6 +48,8 @@ export function BookingDetailPage() {
         {(data) => {
           const b = data.booking;
           const editable = b.status === 'Confirmed';
+          const cancellable = ['Confirmed', 'OnTheWay', 'Arrived'].includes(b.status);
+          const canOverrideArrival = ['Confirmed', 'OnTheWay'].includes(b.status) && !data.needsAttention;
           return (
             <Stack mt="sm">
               <Group justify="space-between">
@@ -59,19 +62,28 @@ export function BookingDetailPage() {
                     {t(`bookings.payment.${b.paymentStatus}`)}
                   </Badge>
                 </Group>
-                {editable && (
-                  <Group>
-                    <Button variant="default" leftSection={<IconUserCheck size={16} />} onClick={() => setAction('assign')}>
-                      {data.employee ? t('bookings.reassign') : t('bookings.assign')}
+                <Group>
+                  {editable && (
+                    <>
+                      <Button variant="default" leftSection={<IconUserCheck size={16} />} onClick={() => setAction('assign')}>
+                        {data.employee ? t('bookings.reassign') : t('bookings.assign')}
+                      </Button>
+                      <Button variant="default" leftSection={<IconCalendarTime size={16} />} onClick={() => setAction('reschedule')}>
+                        {t('bookings.reschedule')}
+                      </Button>
+                    </>
+                  )}
+                  {canOverrideArrival && (
+                    <Button variant="default" leftSection={<IconMapPinCheck size={16} />} onClick={() => setAction('arrival')}>
+                      {t('visit.confirmArrival')}
                     </Button>
-                    <Button variant="default" leftSection={<IconCalendarTime size={16} />} onClick={() => setAction('reschedule')}>
-                      {t('bookings.reschedule')}
-                    </Button>
+                  )}
+                  {cancellable && (
                     <Button color="red" variant="light" leftSection={<IconX size={16} />} onClick={() => setAction('cancel')}>
                       {t('bookings.cancel')}
                     </Button>
-                  </Group>
-                )}
+                  )}
+                </Group>
               </Group>
 
               {data.needsAttention && (
@@ -150,6 +162,15 @@ export function BookingDetailPage() {
                 </Section>
               </SimpleGrid>
 
+              {b.status !== 'Confirmed' && b.status !== 'Cancelled' && (
+                <SimpleGrid cols={{ base: 1, md: 2 }}>
+                  <VisitCard booking={data} />
+                  <PhotosCard photos={data.photos} />
+                </SimpleGrid>
+              )}
+
+              <PaymentCard booking={data} />
+
               <Section title={t('bookings.services')}>
                 <Table>
                   <Table.Tbody>
@@ -224,6 +245,7 @@ export function BookingDetailPage() {
               {action === 'assign' && <AssignModal booking={data} onClose={() => setAction(null)} />}
               {action === 'reschedule' && <RescheduleModal booking={data} onClose={() => setAction(null)} />}
               {action === 'cancel' && <CancelModal booking={data} onClose={() => setAction(null)} />}
+              {action === 'arrival' && <ArrivalModal booking={data} onClose={() => setAction(null)} />}
             </Stack>
           );
         }}
@@ -376,6 +398,29 @@ function CancelModal({ booking, onClose }: { booking: AdminBooking; onClose: () 
           </Button>
           <Button color="red" loading={cancel.isPending} disabled={!reason.trim()} onClick={() => cancel.mutate({ reason: reason.trim() })}>
             {t('bookings.confirmCancel')}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+function ArrivalModal({ booking, onClose }: { booking: AdminBooking; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [reason, setReason] = useState('');
+  const confirm = useBookingAction(booking, 'arrival-override', onClose);
+
+  return (
+    <Modal opened onClose={onClose} title={t('visit.confirmArrival')}>
+      <Stack>
+        <Text size="sm">{t('visit.confirmArrivalHint')}</Text>
+        <Textarea label={t('employees.reason')} value={reason} onChange={(e) => setReason(e.currentTarget.value)} maxLength={300} required />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button disabled={!reason.trim()} loading={confirm.isPending} onClick={() => confirm.mutate({ reason: reason.trim() })}>
+            {t('visit.confirmArrival')}
           </Button>
         </Group>
       </Stack>

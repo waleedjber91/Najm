@@ -1,5 +1,6 @@
 using System.Globalization;
 using Najm.BuildingBlocks.Domain;
+using Najm.BuildingBlocks.Infrastructure.Storage;
 using Najm.BuildingBlocks.Infrastructure.Time;
 using Najm.Modules.Bookings.Application;
 using Najm.Modules.Bookings.Domain;
@@ -71,7 +72,28 @@ public sealed record BookingResponse(
     bool CanChange,
     DateTimeOffset ChangeDeadline,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? CancelledAt);
+    DateTimeOffset? CancelledAt,
+    DateTimeOffset? OnTheWayAt,
+    DateTimeOffset? ArrivedAt,
+    DateTimeOffset? ServiceStartedAt,
+    DateTimeOffset? CompletedAt);
+
+/// <param name="Url">Short-lived signed link (relative to the API host); request the booking again for a fresh one.</param>
+/// <param name="DistanceMeters">How far from the booking pin the photo was taken, when the phone reported a location.</param>
+public sealed record PhotoResponse(
+    Guid Id,
+    PhotoKind Kind,
+    string Url,
+    DateTimeOffset CapturedAt,
+    DateTimeOffset UploadedAt,
+    double? Latitude,
+    double? Longitude,
+    double? AccuracyMeters,
+    double? DistanceMeters);
+
+/// <param name="Overridden">Confirmed by an admin without a valid GPS fix; see <c>OverrideReason</c>.</param>
+public sealed record ArrivalResponse(
+    double? Latitude, double? Longitude, double? AccuracyMeters, double? DistanceMeters, bool Overridden, string? OverrideReason);
 
 public sealed record CreateBookingResponse(Guid GroupId, IReadOnlyList<BookingResponse> Bookings);
 
@@ -118,7 +140,58 @@ public sealed record AdminBookingResponse(
     string? AttentionReason,
     string? CancellationReason,
     IReadOnlyList<StatusChangeResponse> StatusHistory,
-    IReadOnlyList<AssignmentChangeResponse> AssignmentHistory);
+    IReadOnlyList<AssignmentChangeResponse> AssignmentHistory,
+    ArrivalResponse? Arrival,
+    IReadOnlyList<PhotoResponse> Photos);
+
+// ---- employee app ----
+
+/// <summary>Customer contact, shown to the assigned employee only around the visit.</summary>
+public sealed record CustomerContactResponse(string? Name, string? Mobile);
+
+public sealed record JobRequirementsResponse(int MinBeforePhotos, int MinAfterPhotos, int MaxPhotosPerKind, int ArrivalRadiusMeters, int MaxGpsAccuracyMeters);
+
+public sealed record EmployeeJobListItem(
+    Guid Id,
+    string Reference,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    BookingStatus Status,
+    PaymentStatus PaymentStatus,
+    decimal AmountDue,
+    string PlateNumber,
+    string Vehicle,
+    string Package,
+    string ServiceArea,
+    string? Address,
+    double Latitude,
+    double Longitude,
+    bool NeedsAttention);
+
+/// <param name="Customer">Null until the contact window opens (see service settings) and after the job ends.</param>
+/// <param name="CanSetOffFrom">Earliest time "On the way" is accepted.</param>
+public sealed record EmployeeJobResponse(
+    BookingResponse Job,
+    CustomerContactResponse? Customer,
+    bool NeedsAttention,
+    DateTimeOffset CanSetOffFrom,
+    JobRequirementsResponse Requirements,
+    ArrivalResponse? Arrival,
+    IReadOnlyList<PhotoResponse> Photos);
+
+public sealed record GpsBody(double? Latitude, double? Longitude, double? AccuracyMeters);
+
+public sealed record ReasonBody(string? Reason);
+
+public sealed record ServiceSettingsBody(
+    int ArrivalRadiusMeters,
+    int MaxGpsAccuracyMeters,
+    int MinBeforePhotos,
+    int MinAfterPhotos,
+    int MaxPhotosPerKind,
+    int MaxPhotoSizeMb,
+    int OnTheWayLeadMinutes,
+    int ContactVisibleBeforeMinutes);
 
 public sealed record AdminBookingPage(IReadOnlyList<AdminBookingListItem> Items, int Total, int Page, int PageSize);
 
@@ -127,7 +200,8 @@ public sealed record BookingSummaryResponse(DateOnly Date, int Total, IReadOnlyD
 public sealed record AdminCreateBookingResponse(Guid GroupId, IReadOnlyList<AdminBookingResponse> Bookings);
 
 /// <summary>Maps bookings to responses: names follow Accept-Language, times are business local time.</summary>
-public sealed class BookingMapper(BusinessTime time, IEmployeeDirectory employees, ICustomerAssets customers, IUserDirectory users)
+public sealed class BookingMapper(
+    BusinessTime time, IEmployeeDirectory employees, ICustomerAssets customers, IUserDirectory users, SignedFileUrls urls)
 {
     private static string L(LocalizedText text) => text.Get(CultureInfo.CurrentUICulture);
 
@@ -154,8 +228,73 @@ public sealed class BookingMapper(BusinessTime time, IEmployeeDirectory employee
             BookingService.CustomerCanChange(b, cutoff, now),
             time.ToLocal(b.StartsAt - cutoff),
             time.ToLocal(b.CreatedAt),
-            b.CancelledAt is { } cancelled ? time.ToLocal(cancelled) : null);
+            Local(b.CancelledAt),
+            Local(b.OnTheWayAt),
+            Local(b.ArrivedAt),
+            Local(b.ServiceStartedAt),
+            Local(b.CompletedAt));
     }
+
+    public PhotoResponse ToPhoto(BookingPhoto p, Booking b) => new(
+        p.Id,
+        p.Kind,
+        urls.Create(p.StorageKey),
+        time.ToLocal(p.CapturedAt),
+        time.ToLocal(p.UploadedAt),
+        p.Latitude,
+        p.Longitude,
+        p.AccuracyMeters,
+        p is { Latitude: { } lat, Longitude: { } lng } ? Math.Round(GeoMath.DistanceMeters(lat, lng, b.Latitude, b.Longitude), 1) : null);
+
+    public static ArrivalResponse? ToArrival(Booking b) => b.Arrival is { } a
+        ? new ArrivalResponse(a.Latitude, a.Longitude, a.AccuracyMeters, a.DistanceMeters, a.Overridden, a.OverrideReason)
+        : null;
+
+    public EmployeeJobListItem ToEmployeeListItem(Booking b) => new(
+        b.Id,
+        b.Reference,
+        time.ToLocal(b.StartsAt),
+        time.ToLocal(b.EndsAt),
+        b.Status,
+        b.PaymentStatus,
+        b.TotalPrice,
+        b.PlateNumber,
+        $"{L(b.Vehicle.Make)} {L(b.Vehicle.Model)} · {L(b.Vehicle.Color)}",
+        PackageName(b),
+        L(b.ServiceAreaName),
+        string.Join(" · ", new[] { b.Location.Label, b.Location.Street, b.Location.BuildingNumber }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } address
+            ? address
+            : null,
+        b.Latitude,
+        b.Longitude,
+        b.NeedsAttention);
+
+    public async Task<EmployeeJobResponse> ToEmployeeJobAsync(
+        Booking b, IReadOnlyList<BookingPhoto> photos, ServiceSettings settings, TimeSpan cutoff, DateTimeOffset now, CancellationToken ct)
+    {
+        CustomerContactResponse? contact = null;
+        if (b.IsActive && now >= b.StartsAt.AddMinutes(-settings.ContactVisibleBeforeMinutes))
+        {
+            var refs = await LoadRefsAsync([b], ct);
+            var person = refs.Customer(b.CustomerId);
+            contact = new CustomerContactResponse(person.Name, person.Mobile);
+        }
+
+        return new EmployeeJobResponse(
+            ToResponse(b, cutoff, now),
+            contact,
+            b.NeedsAttention,
+            time.ToLocal(b.StartsAt.AddMinutes(-settings.OnTheWayLeadMinutes)),
+            new JobRequirementsResponse(
+                settings.MinBeforePhotos, settings.MinAfterPhotos, settings.MaxPhotosPerKind, settings.ArrivalRadiusMeters, settings.MaxGpsAccuracyMeters),
+            ToArrival(b),
+            photos.Select(p => ToPhoto(p, b)).ToList());
+    }
+
+    private DateTimeOffset? Local(DateTimeOffset? value) => value is { } v ? time.ToLocal(v) : null;
+
+    private static string PackageName(Booking b) =>
+        b.Lines.FirstOrDefault(x => x.Kind == BookingLineKind.Package) is { } package ? L(package.Name) : string.Empty;
 
     public async Task<IReadOnlyList<AdminBookingListItem>> ToListItemsAsync(IReadOnlyList<Booking> bookings, CancellationToken ct)
     {
@@ -172,17 +311,17 @@ public sealed class BookingMapper(BusinessTime time, IEmployeeDirectory employee
             b.PlateNumber,
             $"{L(b.Vehicle.Make)} {L(b.Vehicle.Model)} · {L(b.Vehicle.Color)}",
             L(b.ServiceAreaName),
-            b.Lines.FirstOrDefault(x => x.Kind == BookingLineKind.Package) is { } package ? L(package.Name) : string.Empty,
+            PackageName(b),
             b.TotalPrice,
             refs.Employee(b.EmployeeId),
             b.NeedsAttention,
             b.AttentionReason)).ToList();
     }
 
-    public async Task<AdminBookingResponse> ToAdminResponseAsync(Booking b, TimeSpan cutoff, DateTimeOffset now, CancellationToken ct)
+    public async Task<AdminBookingResponse> ToAdminResponseAsync(
+        Booking b, IReadOnlyList<BookingPhoto> photos, TimeSpan cutoff, DateTimeOffset now, CancellationToken ct)
     {
         var refs = await LoadRefsAsync([b], ct);
-        DateTimeOffset? Local(DateTimeOffset? value) => value is { } v ? time.ToLocal(v) : null;
         return new AdminBookingResponse(
             ToResponse(b, cutoff, now),
             refs.Customer(b.CustomerId),
@@ -204,7 +343,9 @@ public sealed class BookingMapper(BusinessTime time, IEmployeeDirectory employee
                     c.ActorUserId,
                     c.Reason,
                     time.ToLocal(c.At)))
-                .ToList());
+                .ToList(),
+            ToArrival(b),
+            photos.Select(p => ToPhoto(p, b)).ToList());
     }
 
     private async Task<Refs> LoadRefsAsync(IReadOnlyList<Booking> bookings, CancellationToken ct)

@@ -18,3 +18,6 @@ node_modules/
 dist/
 .dart_tool/
 build/
+
+# Local file storage (uploaded photos in development)
+App_Data/

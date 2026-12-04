@@ -6,17 +6,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
-import { daysOfWeek, type Closure, type SchedulingSettings } from '../api/types';
+import { daysOfWeek, type Closure, type SchedulingSettings, type ServiceSettings } from '../api/types';
 import { PageHeader, QueryState } from '../components/common';
 import { confirmAction, notifyError, notifySaved } from '../lib/feedback';
 import { businessToday, formatDate } from '../lib/format';
 
 const settingsEndpoint = '/admin/scheduling/settings';
 const closuresEndpoint = '/admin/scheduling/closures';
+const serviceEndpoint = '/admin/service-settings';
 
 export function SchedulingPage() {
   const { t } = useTranslation();
   const settings = useQuery({ queryKey: [settingsEndpoint], queryFn: () => api.get<SchedulingSettings>(settingsEndpoint) });
+  const service = useQuery({ queryKey: [serviceEndpoint], queryFn: () => api.get<ServiceSettings>(serviceEndpoint) });
 
   return (
     <>
@@ -26,7 +28,10 @@ export function SchedulingPage() {
           <QueryState query={settings}>{(data) => <SettingsForm initial={data} />}</QueryState>
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 4 }}>
-          <Closures />
+          <Stack>
+            <Closures />
+            <QueryState query={service}>{(data) => <VisitRulesForm initial={data} />}</QueryState>
+          </Stack>
         </Grid.Col>
       </Grid>
     </>
@@ -252,5 +257,56 @@ function ClosureForm({ onClose }: { onClose: () => void }) {
         </Stack>
       </form>
     </Modal>
+  );
+}
+
+/** Rules for the employee's visit: GPS check, photo evidence and timing. */
+function VisitRulesForm({ initial }: { initial: ServiceSettings }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const form = useForm<ServiceSettings>({ initialValues: initial });
+  const save = useMutation({
+    mutationFn: (values: ServiceSettings) => api.put<ServiceSettings>(serviceEndpoint, values),
+    onSuccess: (saved) => {
+      queryClient.setQueryData([serviceEndpoint], saved);
+      form.resetDirty(saved);
+      notifySaved();
+    },
+    onError: notifyError,
+  });
+  const number = (field: keyof ServiceSettings, label: string, props: Record<string, unknown> = {}) => (
+    <NumberInput label={label} min={0} {...props} {...form.getInputProps(field)} />
+  );
+
+  return (
+    <Card withBorder>
+      <form onSubmit={form.onSubmit((values) => save.mutate(values))}>
+        <Title order={4} mb="xs">
+          {t('visitRules.title')}
+        </Title>
+        <Text size="sm" c="dimmed" mb="sm">
+          {t('visitRules.hint')}
+        </Text>
+        <Stack gap="xs">
+          {number('arrivalRadiusMeters', t('visitRules.radius'), { min: 20, max: 2000, step: 10 })}
+          {number('maxGpsAccuracyMeters', t('visitRules.accuracy'), { min: 5, max: 500 })}
+          <Group grow>
+            {number('minBeforePhotos', t('visitRules.minBefore'), { max: 10 })}
+            {number('minAfterPhotos', t('visitRules.minAfter'), { max: 10 })}
+          </Group>
+          <Group grow>
+            {number('maxPhotosPerKind', t('visitRules.maxPhotos'), { min: 1, max: 20 })}
+            {number('maxPhotoSizeMb', t('visitRules.maxSize'), { min: 1, max: 25 })}
+          </Group>
+          {number('onTheWayLeadMinutes', t('visitRules.lead'), { max: 720, step: 15, description: t('visitRules.leadHint') })}
+          {number('contactVisibleBeforeMinutes', t('visitRules.contact'), { max: 1440, step: 15, description: t('visitRules.contactHint') })}
+          <Group justify="flex-end" mt="xs">
+            <Button type="submit" loading={save.isPending} disabled={!form.isDirty()}>
+              {t('common.save')}
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Card>
   );
 }

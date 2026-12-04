@@ -34,6 +34,10 @@ public sealed class NajmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
     {
         await base.DisposeAsync();
         await _database.DisposeAsync();
+        if (Directory.Exists(StorageRoot))
+        {
+            Directory.Delete(StorageRoot, recursive: true);
+        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -50,7 +54,12 @@ public sealed class NajmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("Identity:Otp:MaxRequestsPerHour", "1000");
         builder.UseSetting("Identity:RateLimit:PermitsPerMinute", "100000");
         builder.UseSetting("Identity:Bootstrap:AdminMobile", BootstrapAdminMobile);
+        builder.UseSetting("Storage:Local:RootPath", StorageRoot);
+        builder.UseSetting("Storage:UrlSigningKey", "integration-tests-url-signing-key-0123456789");
     }
+
+    /// <summary>Uploaded files for this test run (deleted afterwards).</summary>
+    public string StorageRoot { get; } = Path.Combine(Path.GetTempPath(), "najm-tests-" + Guid.NewGuid().ToString("N"));
 
     /// <summary>A separate host (same database) with overridden settings and a controllable clock.</summary>
     public (WebApplicationFactory<Program> Factory, FakeTimeProvider Clock) WithClockAndSettings(

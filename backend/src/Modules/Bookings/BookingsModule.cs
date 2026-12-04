@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Najm.BuildingBlocks.Infrastructure.Persistence;
 using Najm.Modules.Bookings.Api;
 using Najm.Modules.Bookings.Application;
+using Najm.Modules.Bookings.Contracts;
 using Najm.Modules.Bookings.Infrastructure;
 using Najm.Modules.Employees.Contracts;
 
@@ -18,6 +19,9 @@ public static class BookingsModule
         services.AddScoped<BookingQueries>();
         services.AddScoped<BookingMapper>();
         services.AddScoped<IRosterChangeHandler, RosterChangeHandler>();
+        services.AddScoped<JobService>();
+        services.AddScoped<ServiceSettingsService>();
+        services.AddScoped<IBookingPayments, BookingPayments>();
         return builder;
     }
 }

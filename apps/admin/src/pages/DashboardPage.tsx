@@ -1,12 +1,12 @@
 import { Card, Group, List, SimpleGrid, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconAlertTriangle, IconCalendarEvent, IconCircleCheck, IconCircleDashed, IconPackage, IconUsers } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCalendarEvent, IconCash, IconCircleCheck, IconCircleDashed, IconUsers } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api } from '../api/client';
-import type { BookingSummary, Employee, Lookup, Package, ServiceArea } from '../api/types';
-import { businessToday } from '../lib/format';
+import type { BookingSummary, CashSummary, Employee, Lookup, Package, ServiceArea } from '../api/types';
+import { businessToday, formatMoney } from '../lib/format';
 
 function Stat({ label, value, icon, to, color }: { label: string; value: ReactNode; icon: ReactNode; to?: string; color?: string }) {
   const body = (
@@ -49,6 +49,11 @@ export function DashboardPage() {
     queryFn: () => api.get<BookingSummary>(`/admin/bookings/summary?date=${today}`),
     refetchInterval: 60_000,
   });
+  const cash = useQuery({
+    queryKey: ['/admin/payments/cash', 'summary', today],
+    queryFn: () => api.get<CashSummary>(`/admin/payments/cash/summary?from=${today}&to=${today}`),
+    refetchInterval: 60_000,
+  });
   const active = summary.data ? summary.data.total - (summary.data.byStatus.Cancelled ?? 0) : '…';
 
   const count = <T extends { isActive: boolean }>(data: T[] | undefined) => (data ? data.filter((x) => x.isActive).length : '…');
@@ -79,7 +84,13 @@ export function DashboardPage() {
           to="/bookings?needsAttention=true"
         />
         <Stat label={t('dashboard.activeEmployees')} value={count(employees.data)} icon={<IconUsers />} to="/employees" />
-        <Stat label={t('dashboard.activePackages')} value={count(packages.data)} icon={<IconPackage />} to="/catalog/packages" />
+        <Stat
+          label={t('dashboard.cashToday')}
+          value={cash.data ? formatMoney(cash.data.totals.confirmedAmount) : '…'}
+          icon={<IconCash />}
+          color="green"
+          to="/payments"
+        />
       </SimpleGrid>
 
       <Card withBorder maw={640}>

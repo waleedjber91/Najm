@@ -13,6 +13,7 @@ import { AdminLayout } from './layout/AdminLayout';
 import { AvailabilityPage } from './pages/AvailabilityPage';
 import { BookingDetailPage } from './pages/BookingDetailPage';
 import { BookingsPage } from './pages/BookingsPage';
+import { CashPage } from './pages/CashPage';
 import { CustomerDetailPage, CustomersPage } from './pages/CustomersPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EmployeeDetailPage } from './pages/EmployeeDetailPage';
@@ -64,6 +65,7 @@ const router = createBrowserRouter([
       { path: 'bookings/:id', element: <BookingDetailPage /> },
       { path: 'customers', element: <CustomersPage /> },
       { path: 'customers/:id', element: <CustomerDetailPage /> },
+      { path: 'payments', element: <CashPage /> },
       { path: 'employees', element: <EmployeesPage /> },
       { path: 'employees/:id', element: <EmployeeDetailPage /> },
       { path: 'availability', element: <AvailabilityPage /> },

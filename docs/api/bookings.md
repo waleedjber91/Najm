@@ -1,4 +1,4 @@
-# Bookings API (Phase 4)
+# Bookings API (Phases 4–5)
 
 Base path `/api/v1`. Conventions (errors, `Accept-Language`, auth) are in [identity.md](identity.md); times and
 time zone rules are in [employees-scheduling.md](employees-scheduling.md).
@@ -80,14 +80,20 @@ request is retried with the same key, the original bookings come back with `200`
   "canChange": true,
   "changeDeadline": "2026-12-05T08:00:00+03:00",
   "createdAt": "…",
-  "cancelledAt": null
+  "cancelledAt": null,
+  "onTheWayAt": null,
+  "arrivedAt": null,
+  "serviceStartedAt": null,
+  "completedAt": null
 }
 ```
 
 `reference` is an 8-character code to read out to support. Names follow `Accept-Language`.
 
 `status` is one of: `Confirmed`, `OnTheWay`, `Arrived`, `ServiceStarted`, `Completed`, `Cancelled`, or
-`CustomerUnavailable`. The service workflow statuses arrive in Phase 5.
+`CustomerUnavailable`. The employee moves the booking through the visit statuses; `onTheWayAt`, `arrivedAt`,
+`serviceStartedAt` and `completedAt` record when. See [employee-and-payments.md](employee-and-payments.md) for the
+visit, photos and the cash receipt (`GET /me/bookings/{id}/photos`, `GET /me/bookings/{id}/receipt`).
 
 `canChange` says whether the app should offer cancel and reschedule. `changeDeadline` is the last moment
 self-service is allowed; after it, show "contact us".
@@ -96,7 +102,7 @@ self-service is allowed; after it, show "contact us".
 
 | Endpoint | Notes |
 |---|---|
-| `GET /me/bookings?scope=upcoming` | Bookings that have not ended and are not cancelled or completed, soonest first (max 100). `scope=past` returns finished and cancelled bookings, newest first |
+| `GET /me/bookings?scope=upcoming` | Bookings that are confirmed and not yet over, or currently under way, soonest first (max 100). `scope=past` returns completed, cancelled and customer-unavailable bookings, and confirmed ones whose time has passed, newest first |
 | `GET /me/bookings/{id}` | `404 bookings.not_found` if it is not this customer's |
 | `POST /me/bookings/{id}/cancel` | `{ "reason": "optional" }` → the booking. Frees the slot |
 | `POST /me/bookings/{id}/reschedule` | `{ "startsAt": "…", "reason": "optional" }` → the booking. Use a slot from `GET /availability` |
@@ -120,11 +126,12 @@ All endpoints need an admin sign-in. Admins are **not** bound by the customer cu
 |---|---|
 | `GET /admin/bookings` | Filters: `from`, `to` (local dates, inclusive), `status`, `employeeId`, `customerId`, `needsAttention=true`, `search` (reference, plate, or customer mobile digits), `page`, `pageSize` (max 200). Ordered by start time |
 | `GET /admin/bookings/summary?date=` | `{ date, total, byStatus: { "Confirmed": 3, … }, needsAttention }`. `date` defaults to today; `needsAttention` counts all upcoming flagged bookings |
-| `GET /admin/bookings/{id}` | The booking plus customer, employee, attention flag, cancellation reason, status history and assignment history |
+| `GET /admin/bookings/{id}` | The booking plus customer, employee, attention flag, cancellation reason, status history, assignment history, the arrival GPS check (`arrival`) and before/after `photos` |
 | `POST /admin/bookings` | Book for a customer: `{ customerId, location, items, notes }`, same rules as the app. Supports `Idempotency-Key` |
 | `POST /admin/bookings/{id}/assign` | `{ "employeeId": "…" or null, "reason": "optional" }`. `null` picks automatically. Clears "needs attention" |
 | `POST /admin/bookings/{id}/reschedule` | `{ "startsAt", "reason" }`. Same atomic behaviour as the customer reschedule |
-| `POST /admin/bookings/{id}/cancel` | `{ "reason" }` |
+| `POST /admin/bookings/{id}/cancel` | `{ "reason" }`. Allowed while `Confirmed`, `OnTheWay` or `Arrived`. Assign and reschedule stay `Confirmed`-only |
+| `POST /admin/bookings/{id}/arrival-override` | `{ "reason" }`. Confirms arrival when the employee's GPS fails; see [employee-and-payments.md](employee-and-payments.md) |
 
 Assign errors: `400 bookings.employee_not_found` (unknown or inactive), and
 `409 bookings.employee_cannot_take` (off shift, unavailable, overlapping, or too far from neighbouring jobs).

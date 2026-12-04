@@ -1,0 +1,24 @@
+name: employee-app
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/employee_flutter/**", ".github/workflows/employee-app.yml"]
+  pull_request:
+    paths: ["apps/employee_flutter/**", ".github/workflows/employee-app.yml"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/employee_flutter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test

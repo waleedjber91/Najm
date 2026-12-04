@@ -10,11 +10,13 @@ Scheduled mobile car-wash platform for Amman, Jordan. The product and architectu
 ```text
 backend/            ASP.NET Core modular monolith (Najm.sln)
   src/Najm.Api/       HTTP host: startup, Swagger, health checks
-  src/Modules/        Business modules: Identity, Customers, Catalog, Coverage, Employees, Scheduling
+  src/Modules/        Business modules: Identity, Customers, Catalog, Coverage, Employees, Scheduling,
+                      Bookings, Payments
   src/BuildingBlocks/ Shared Domain / Application / Infrastructure code
   tests/              Unit and integration tests
 apps/admin/         React admin dashboard (Vite + TypeScript, Arabic/English)
-apps/               Flutter customer & employee apps (later phases)
+apps/employee_flutter/  Flutter employee app (jobs, visit steps, photos, cash), Arabic/English
+apps/               Flutter customer app (later phase)
 docs/               Architecture blueprint and API notes (docs/api/)
 infra/local/        Docker Compose for local PostgreSQL
 ```
@@ -25,7 +27,7 @@ infra/local/        Docker Compose for local PostgreSQL
 |------|------------|------------------------|
 | .NET SDK 11 | Backend | installed |
 | Docker Desktop | Local PostgreSQL | installed, daemon must be running |
-| Flutter SDK + Xcode + Android Studio | Mobile apps (later phases) | Flutter installed |
+| Flutter SDK + Xcode + Android Studio | Mobile apps | Flutter and Xcode installed |
 | Node.js 22 LTS | React admin | installed (`brew install node@22`) |
 
 ## Run locally
@@ -46,6 +48,9 @@ npm run dev
 
 The admin dashboard is at http://localhost:5173 (it proxies `/api` to the API on port 5191). Sign in with the
 bootstrap admin number (see below). See [apps/admin/README.md](apps/admin/README.md).
+
+The employee app runs on an iOS simulator or device with `flutter run` in `apps/employee_flutter`. See
+[apps/employee_flutter/README.md](apps/employee_flutter/README.md).
 
 Then open:
 
@@ -77,7 +82,8 @@ shifts, scheduling settings) is under `/api/v1/admin/...`. Employees you create 
 API docs for app developers: [docs/api/identity.md](docs/api/identity.md) (sign-in, conventions) and
 [docs/api/catalog-coverage-customers.md](docs/api/catalog-coverage-customers.md) (catalog, coverage, vehicles, addresses) and
 [docs/api/employees-scheduling.md](docs/api/employees-scheduling.md) (employees, shifts, availability) and
-[docs/api/bookings.md](docs/api/bookings.md) (booking lifecycle, admin bookings and customers).
+[docs/api/bookings.md](docs/api/bookings.md) (booking lifecycle, admin bookings and customers) and
+[docs/api/employee-and-payments.md](docs/api/employee-and-payments.md) (employee visits, photos, cash and receipts).
 
 ### Configuration and secrets
 
@@ -88,6 +94,9 @@ API docs for app developers: [docs/api/identity.md](docs/api/identity.md) (sign-
 | `Identity:Otp:HashKey` | random per process if unset | **required**, ≥ 32 chars |
 | `Identity:Jwt:SigningKey` | random per process if unset (tokens reset on restart) | **required**, ≥ 32 chars |
 | `Business:TimeZone` | `Asia/Amman` | optional (`Asia/Amman`) |
+| `Business:Currency` | `JOD` | optional (`JOD`) |
+| `Storage:Local:RootPath` | `App_Data/files` under the API (git-ignored) | a persistent volume path |
+| `Storage:UrlSigningKey` | random per process if unset (photo links reset on restart) | **required**, ≥ 32 chars |
 
 To keep sessions across local restarts, set a signing key in user secrets:
 `dotnet user-secrets set "Identity:Jwt:SigningKey" "<32+ random chars>" --project src/Najm.Api`.
@@ -96,7 +105,7 @@ Environment variables use `__` (for example `Identity__Jwt__SigningKey`). Never 
 ### Database migrations
 
 One EF Core context (`NajmDbContext`) is shared by all modules, and each module maps its tables into its own
-PostgreSQL schema (`identity`, `customers`, `catalog`, `coverage`, …). Migrations live in `src/Najm.Api/Persistence/Migrations`.
+PostgreSQL schema (`identity`, `customers`, `catalog`, `coverage`, `bookings`, `payments`, …). Migrations live in `src/Najm.Api/Persistence/Migrations`.
 
 ```bash
 cd backend
@@ -114,4 +123,7 @@ dotnet test
 
 Integration tests start a throwaway PostgreSQL container via Testcontainers, so Docker must be running.
 
-CI runs build and tests on every push/PR touching `backend/` (`.github/workflows/backend.yml`).
+Admin dashboard: `npm run lint && npm run build` in `apps/admin`. Employee app: `flutter analyze && flutter test`
+in `apps/employee_flutter`.
+
+CI runs on every push/PR that touches each part: `backend.yml`, `admin.yml` and `employee-app.yml` in `.github/workflows/`.

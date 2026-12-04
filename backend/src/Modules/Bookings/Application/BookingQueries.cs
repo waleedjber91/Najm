@@ -35,10 +35,12 @@ public sealed class BookingQueries(NajmDbContext db, IUserDirectory users, Busin
         var query = db.Set<Booking>().AsNoTracking().Where(b => b.CustomerId == customerId);
         return scope == BookingScope.Upcoming
             ? await query
-                .Where(b => b.EndsAt > now && b.Status != BookingStatus.Cancelled && b.Status != BookingStatus.Completed)
+                .Where(b => (b.EndsAt > now || b.Status == BookingStatus.OnTheWay || b.Status == BookingStatus.Arrived || b.Status == BookingStatus.ServiceStarted)
+                            && b.Status != BookingStatus.Cancelled && b.Status != BookingStatus.Completed && b.Status != BookingStatus.CustomerUnavailable)
                 .OrderBy(b => b.StartsAt).Take(100).ToListAsync(ct)
             : await query
-                .Where(b => b.EndsAt <= now || b.Status == BookingStatus.Cancelled || b.Status == BookingStatus.Completed)
+                .Where(b => (b.EndsAt <= now && b.Status != BookingStatus.OnTheWay && b.Status != BookingStatus.Arrived && b.Status != BookingStatus.ServiceStarted)
+                            || b.Status == BookingStatus.Cancelled || b.Status == BookingStatus.Completed || b.Status == BookingStatus.CustomerUnavailable)
                 .OrderByDescending(b => b.StartsAt).Take(100).ToListAsync(ct);
     }
 
@@ -48,6 +50,29 @@ public sealed class BookingQueries(NajmDbContext db, IUserDirectory users, Busin
             .Include(b => b.AssignmentHistory)
             .AsSplitQuery()
             .SingleOrDefaultAsync(b => b.Id == id && (customerId == null || b.CustomerId == customerId), ct);
+
+    /// <summary>
+    /// The employee's jobs for a local date (not cancelled), soonest first. A job still in progress from an earlier day
+    /// is included so it can be finished.
+    /// </summary>
+    public async Task<List<Booking>> ListForEmployeeAsync(Guid employeeId, DateOnly date, CancellationToken ct)
+    {
+        var start = time.ToUtc(date, TimeOnly.MinValue);
+        var end = time.ToUtc(date.AddDays(1), TimeOnly.MinValue);
+        return await db.Set<Booking>().AsNoTracking()
+            .Where(b => b.EmployeeId == employeeId && b.Status != BookingStatus.Cancelled)
+            .Where(b => (b.StartsAt >= start && b.StartsAt < end)
+                        || (b.StartsAt < start && (b.Status == BookingStatus.OnTheWay || b.Status == BookingStatus.Arrived || b.Status == BookingStatus.ServiceStarted)))
+            .OrderBy(b => b.StartsAt)
+            .ToListAsync(ct);
+    }
+
+    /// <summary>A job currently or previously assigned to this employee (reassigned jobs disappear from their list).</summary>
+    public Task<Booking?> GetForEmployeeAsync(Guid employeeId, Guid bookingId, CancellationToken ct) =>
+        db.Set<Booking>().AsNoTracking().SingleOrDefaultAsync(b => b.Id == bookingId && b.EmployeeId == employeeId, ct);
+
+    public Task<List<BookingPhoto>> PhotosAsync(Guid bookingId, CancellationToken ct) =>
+        db.Set<BookingPhoto>().AsNoTracking().Where(p => p.BookingId == bookingId).OrderBy(p => p.Kind).ThenBy(p => p.UploadedAt).ToListAsync(ct);
 
     public async Task<Page<Booking>> SearchAsync(AdminBookingFilter filter, CancellationToken ct)
     {

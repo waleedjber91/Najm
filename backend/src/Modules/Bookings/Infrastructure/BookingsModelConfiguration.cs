@@ -48,6 +48,10 @@ internal sealed class BookingsModelConfiguration : IModuleModelConfiguration
             Json(booking.Property(b => b.Vehicle));
             Json(booking.Property(b => b.ServiceAreaName));
             Json(booking.Property(b => b.Location));
+            booking.Property(b => b.Arrival).HasColumnType("jsonb").HasConversion(
+                v => v == null ? null : JsonSerializer.Serialize(v, JsonOptions),
+                v => v == null ? null : JsonSerializer.Deserialize<ArrivalCheck>(v, JsonOptions),
+                new ValueComparer<ArrivalCheck?>((a, b) => Equals(a, b), v => v == null ? 0 : v.GetHashCode(), v => v));
             booking.Property(b => b.Lines)
                 .HasColumnType("jsonb")
                 .HasConversion(
@@ -69,6 +73,26 @@ internal sealed class BookingsModelConfiguration : IModuleModelConfiguration
             booking.HasIndex(b => b.StartsAt);
             booking.HasIndex(b => b.GroupId);
             booking.HasIndex(b => b.NeedsAttention).HasFilter("needs_attention");
+        });
+
+        modelBuilder.Entity<BookingPhoto>(photo =>
+        {
+            photo.ToTable("booking_photos", Schema);
+            photo.HasKey(p => p.Id);
+            photo.Property(p => p.Id).ValueGeneratedNever();
+            photo.Property(p => p.Kind).HasConversion<string>().HasMaxLength(10);
+            photo.Property(p => p.StorageKey).HasMaxLength(200);
+            photo.Property(p => p.ContentType).HasMaxLength(50);
+            photo.HasOne<Booking>().WithMany().HasForeignKey(p => p.BookingId).OnDelete(DeleteBehavior.Cascade);
+            photo.HasIndex(p => new { p.BookingId, p.Kind });
+        });
+
+        modelBuilder.Entity<ServiceSettings>(settings =>
+        {
+            settings.ToTable("service_settings", Schema);
+            settings.HasKey(s => s.Id);
+            settings.Property(s => s.Id).ValueGeneratedNever();
+            settings.Ignore(s => s.Values);
         });
 
         modelBuilder.Entity<BookingStatusChange>(change =>

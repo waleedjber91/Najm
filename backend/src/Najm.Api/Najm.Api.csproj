@@ -26,6 +26,7 @@
     <ProjectReference Include="..\Modules\Employees\Najm.Modules.Employees.csproj" />
     <ProjectReference Include="..\Modules\Scheduling\Najm.Modules.Scheduling.csproj" />
     <ProjectReference Include="..\Modules\Bookings\Najm.Modules.Bookings.csproj" />
+    <ProjectReference Include="..\Modules\Payments\Najm.Modules.Payments.csproj" />
   </ItemGroup>
 
 </Project>

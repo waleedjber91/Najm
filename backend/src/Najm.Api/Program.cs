@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Najm.BuildingBlocks.Application;
 using Najm.BuildingBlocks.Infrastructure.Persistence;
+using Najm.BuildingBlocks.Infrastructure.Storage;
 using Najm.BuildingBlocks.Infrastructure.Time;
 using Najm.BuildingBlocks.Infrastructure.Web;
 using Najm.Modules.Catalog;
@@ -12,6 +13,7 @@ using Najm.Modules.Customers;
 using Najm.Modules.Employees;
 using Najm.Modules.Identity;
 using Najm.Modules.Bookings;
+using Najm.Modules.Payments;
 using Najm.Modules.Scheduling;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,6 +24,7 @@ builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 
 BusinessTime.AddBusinessTime(builder);
 builder.AddNajmPersistence();
+builder.AddNajmStorage();
 builder.AddIdentityModule();
 builder.AddCatalogModule();
 builder.AddCoverageModule();
@@ -29,6 +32,7 @@ builder.AddCustomersModule();
 builder.AddEmployeesModule();
 builder.AddSchedulingModule();
 builder.AddBookingsModule();
+builder.AddPaymentsModule();
 
 builder.Services
     .AddControllers()
@@ -39,6 +43,7 @@ builder.Services
     .AddApplicationPart(typeof(EmployeesModule).Assembly)
     .AddApplicationPart(typeof(SchedulingModule).Assembly)
     .AddApplicationPart(typeof(BookingsModule).Assembly)
+    .AddApplicationPart(typeof(PaymentsModule).Assembly)
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddProblemDetails();
@@ -101,6 +106,7 @@ app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
 
 app.MapControllers();
+app.MapSignedFiles();
 
 await app.RunAsync();
 

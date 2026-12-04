@@ -85,6 +85,18 @@ public sealed class CustomerBookingsController(
             await bookings.RescheduleAsync(id, CustomerId, ChangeMode.Customer, body.StartsAt, BookingActor.Customer(CustomerId), body.Reason, ct),
             ct);
 
+    /// <summary>Before/after photos taken by the employee (links expire; fetch again for fresh ones).</summary>
+    [HttpGet("me/bookings/{id:guid}/photos")]
+    [ProducesResponseType<IEnumerable<PhotoResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Photos(Guid id, CancellationToken ct)
+    {
+        var booking = await queries.GetAsync(id, CustomerId, ct);
+        return booking is null
+            ? Failure(BookingErrors.NotFound)
+            : Ok((await queries.PhotosAsync(id, ct)).Select(p => mapper.ToPhoto(p, booking)));
+    }
+
     private async Task<IActionResult> RespondAsync(Result<Booking> result, CancellationToken ct) =>
         result.IsSuccess ? Ok(await RespondAsync(result.Value, ct)) : Failure(result.Error);
 
@@ -107,6 +119,7 @@ public sealed class CustomerBookingsController(
 [Tags("Admin: Bookings")]
 public sealed class AdminBookingsController(
     BookingService bookings,
+    JobService jobs,
     BookingQueries queries,
     BookingMapper mapper,
     BusinessTime time,
@@ -206,9 +219,49 @@ public sealed class AdminBookingsController(
     public async Task<IActionResult> Reschedule(Guid id, RescheduleBody body, CancellationToken ct) =>
         await RespondAsync(await bookings.RescheduleAsync(id, null, ChangeMode.Admin, body.StartsAt, Actor, body.Reason, ct), ct);
 
+    /// <summary>
+    /// Confirms the employee's arrival when GPS validation is impossible (no signal or poor accuracy).
+    /// Allowed while Confirmed or On the way; the reason is required and recorded.
+    /// </summary>
+    [HttpPost("{id:guid}/arrival-override")]
+    [ProducesResponseType<AdminBookingResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> OverrideArrival(Guid id, ReasonBody body, CancellationToken ct) =>
+        await RespondAsync(await jobs.OverrideArrivalAsync(currentUser.RequiredUserId, id, body.Reason, ct), ct);
+
     private async Task<IActionResult> RespondAsync(Result<Booking> result, CancellationToken ct) =>
         result.IsSuccess ? Ok(await RespondAsync(result.Value, ct)) : Failure(result.Error);
 
     private async Task<AdminBookingResponse> RespondAsync(Booking booking, CancellationToken ct) =>
-        await mapper.ToAdminResponseAsync(booking, await bookings.CustomerCutoffAsync(ct), clock.GetUtcNow(), ct);
+        await mapper.ToAdminResponseAsync(
+            booking, await queries.PhotosAsync(booking.Id, ct), await bookings.CustomerCutoffAsync(ct), clock.GetUtcNow(), ct);
+}
+
+/// <summary>Rules for the employee's on-site workflow: GPS radius/accuracy, photo counts and sizes, timing.</summary>
+[Route("api/v1/admin/service-settings")]
+[Authorize(Policy = Policies.Admin)]
+[Tags("Admin: Bookings")]
+public sealed class AdminServiceSettingsController(ServiceSettingsService settings) : ApiControllerBase
+{
+    [HttpGet]
+    public async Task<ServiceSettingsBody> Get(CancellationToken ct) => ToBody(await settings.GetAsync(ct));
+
+    [HttpPut]
+    [ProducesResponseType<ServiceSettingsBody>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Update(ServiceSettingsBody body, CancellationToken ct)
+    {
+        var result = await settings.UpdateAsync(
+            new ServiceSettingsValues(
+                body.ArrivalRadiusMeters, body.MaxGpsAccuracyMeters, body.MinBeforePhotos, body.MinAfterPhotos,
+                body.MaxPhotosPerKind, body.MaxPhotoSizeMb, body.OnTheWayLeadMinutes, body.ContactVisibleBeforeMinutes),
+            ct);
+        return result.IsSuccess ? Ok(ToBody(result.Value)) : Failure(result.Error);
+    }
+
+    private static ServiceSettingsBody ToBody(ServiceSettings s) => new(
+        s.ArrivalRadiusMeters, s.MaxGpsAccuracyMeters, s.MinBeforePhotos, s.MinAfterPhotos, s.MaxPhotosPerKind, s.MaxPhotoSizeMb,
+        s.OnTheWayLeadMinutes, s.ContactVisibleBeforeMinutes);
 }

@@ -173,6 +173,7 @@ public sealed class BookingService(
             return BookingErrors.ReasonTooLong;
         }
 
+        // Admins may also cancel a visit that is under way (until the service starts), e.g. when the customer calls.
         return await ChangeAsync(bookingId, customerId, mode, async (booking, now) =>
         {
             if (booking.ReservationId is { } reservationId)
@@ -182,7 +183,7 @@ public sealed class BookingService(
 
             booking.Cancel(actor, cleaned, now);
             return Result.Success();
-        }, ct);
+        }, ct, allowVisitInProgress: true);
     }
 
     /// <summary>
@@ -269,7 +270,12 @@ public sealed class BookingService(
         booking.Status == BookingStatus.Confirmed && booking.StartsAt - now > cutoff;
 
     private async Task<Result<Booking>> ChangeAsync(
-        Guid bookingId, Guid? customerId, ChangeMode mode, Func<Booking, DateTimeOffset, Task<Result>> change, CancellationToken ct)
+        Guid bookingId,
+        Guid? customerId,
+        ChangeMode mode,
+        Func<Booking, DateTimeOffset, Task<Result>> change,
+        CancellationToken ct,
+        bool allowVisitInProgress = false)
     {
         var now = clock.GetUtcNow();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -297,9 +303,10 @@ public sealed class BookingService(
                 return BookingErrors.ChangeWindowClosed(cutoff);
             }
         }
-        else if (booking.Status != BookingStatus.Confirmed)
+        else if (booking.Status != BookingStatus.Confirmed
+                 && !(allowVisitInProgress && booking.Status is BookingStatus.OnTheWay or BookingStatus.Arrived))
         {
-            // Once the employee is on the way, changes happen through the service workflow (Phase 5).
+            // Once the employee is on the way, the visit follows the service workflow.
             return BookingErrors.NotChangeable;
         }
 

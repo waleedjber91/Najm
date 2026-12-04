@@ -262,6 +262,32 @@ export interface Booking {
   changeDeadline: string;
   createdAt: string;
   cancelledAt: string | null;
+  onTheWayAt: string | null;
+  arrivedAt: string | null;
+  serviceStartedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface BookingPhoto {
+  id: Guid;
+  kind: 'Before' | 'After';
+  /** Signed, short-lived link relative to the API host. */
+  url: string;
+  capturedAt: string;
+  uploadedAt: string;
+  latitude: number | null;
+  longitude: number | null;
+  accuracyMeters: number | null;
+  distanceMeters: number | null;
+}
+
+export interface Arrival {
+  latitude: number | null;
+  longitude: number | null;
+  accuracyMeters: number | null;
+  distanceMeters: number | null;
+  overridden: boolean;
+  overrideReason: string | null;
 }
 
 export interface AdminBookingListItem {
@@ -302,6 +328,8 @@ export interface AdminBooking {
     reason: string | null;
     at: string;
   }[];
+  arrival: Arrival | null;
+  photos: BookingPhoto[];
 }
 
 export interface AdminBookingPage {
@@ -316,4 +344,63 @@ export interface BookingSummary {
   total: number;
   byStatus: Partial<Record<BookingStatus, number>>;
   needsAttention: number;
+}
+
+// ---- payments ----
+
+export interface EmployeeRefFull {
+  id: Guid;
+  code: string;
+  name: string;
+}
+
+export interface CashPayment {
+  id: Guid;
+  bookingId: Guid;
+  bookingReference: string;
+  amount: number;
+  currency: string;
+  method: 'Cash';
+  status: 'Confirmed' | 'Voided';
+  collectedAt: string;
+  recordedBy: 'Employee' | 'Admin';
+  note: string | null;
+  receiptNumber: string;
+  voidedAt: string | null;
+  voidReason: string | null;
+  employee: EmployeeRefFull | null;
+  customerName: string | null;
+}
+
+export interface CashTotals {
+  confirmedCount: number;
+  confirmedAmount: number;
+  voidedCount: number;
+}
+
+export interface CashPage {
+  items: CashPayment[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totals: CashTotals;
+}
+
+export interface CashSummary {
+  from: string;
+  to: string;
+  totals: CashTotals;
+  byEmployee: { employee: EmployeeRefFull | null; employeeId: Guid; count: number; amount: number }[];
+  byDate: { date: string; count: number; amount: number }[];
+}
+
+export interface ServiceSettings {
+  arrivalRadiusMeters: number;
+  maxGpsAccuracyMeters: number;
+  minBeforePhotos: number;
+  minAfterPhotos: number;
+  maxPhotosPerKind: number;
+  maxPhotoSizeMb: number;
+  onTheWayLeadMinutes: number;
+  contactVisibleBeforeMinutes: number;
 }
