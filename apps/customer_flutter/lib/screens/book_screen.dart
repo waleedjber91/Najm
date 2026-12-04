@@ -7,6 +7,7 @@ import '../app_state.dart';
 import '../format.dart';
 import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
+import '../widgets/ui/ui.dart';
 import '../widgets/map.dart';
 import 'addresses_screen.dart';
 import 'vehicles_screen.dart';
@@ -333,6 +334,7 @@ class _BookScreenState extends State<BookScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final titles = [s.whereStep, s.whatStep, s.whenStep, s.reviewStep];
+    final duration = Motion.of(context, Motion.medium);
     return PopScope(
       canPop: _step == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -342,32 +344,87 @@ class _BookScreenState extends State<BookScreen> {
         appBar: AppBar(
           title: Text(titles[_step]),
           bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(4),
-            child: LinearProgressIndicator(value: (_step + 1) / titles.length),
+            preferredSize: Size.fromHeight(44 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.3)),
+            child: _StepIndicator(step: _step, names: [s.stepWhere, s.stepWhat, s.stepWhen, s.stepReview]),
           ),
         ),
-        body: switch (_step) {
-          0 => _where(s),
-          1 => _what(s),
-          2 => _when(s),
-          _ => _review(s),
-        },
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: FilledButton(
-              key: const Key('next'),
-              onPressed: _canContinue ? _next : null,
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              child: _busy
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(_step == 3 ? s.confirmBooking(_choices.length) : s.next),
+        body: AnimatedSwitcher(
+          duration: duration,
+          switchInCurve: Motion.curve,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween(begin: const Offset(0, 0.02), end: Offset.zero).animate(animation),
+              child: child,
             ),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey(_step),
+            child: switch (_step) {
+              0 => _where(s),
+              1 => _what(s),
+              2 => _when(s),
+              _ => _review(s),
+            },
+          ),
+        ),
+        bottomNavigationBar: StickyCtaBar(
+          subtitle: _summaryLabel(s),
+          title: _summaryValue(s),
+          button: PrimaryButton(
+            key: const Key('next'),
+            expand: false,
+            loading: _busy,
+            onPressed: _canContinue ? _next : null,
+            label: _step == 3 ? s.confirmBooking(_choices.length) : s.next,
+            icon: _step == 3 ? Icons.check_circle_outline : null,
           ),
         ),
       ),
     );
   }
+
+  String _summaryLabel(S s) => switch (_step) {
+    0 => s.location,
+    1 => s.carsSelected(_choices.length),
+    2 => formatDay(_day, Localizations.localeOf(context).languageCode),
+    _ => s.total,
+  };
+
+  Widget _summaryValue(S s) {
+    final style = context.text.titleMedium;
+    switch (_step) {
+      case 0:
+        final l = _location;
+        return Text(
+          l == null ? s.noLocationYet : (l.address?.label ?? _coverage?.areaName ?? s.pinLocation),
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        );
+      case 1:
+        final prices = [
+          for (final v in _selected)
+            if (_choices[v.id]?.package != null) _choices[v.id]!.package!.priceFor(v.category.id)?.price ?? 0,
+        ];
+        return prices.isEmpty ? Text(s.choosePackage, style: style) : PriceText(prices.fold(0, (a, b) => a + b));
+      case 2:
+        final times = {
+          for (final c in _choices.values)
+            if (c.slot != null) formatTime(c.slot!.startsAt, Localizations.localeOf(context).languageCode),
+        };
+        return Text(times.isEmpty ? s.noTimeYet : times.join(' · '), style: style, maxLines: 1);
+      default:
+        return FutureBuilder(
+          future: _quote,
+          builder: (context, snapshot) => snapshot.hasData
+              ? PriceText(snapshot.data!.total, style: context.text.titleLarge)
+              : Text('…', style: style),
+        );
+    }
+  }
+
+  // ---------- where ----------
 
   Widget _where(S s) => FutureBuilder(
     future: _addresses,
@@ -376,64 +433,67 @@ class _BookScreenState extends State<BookScreen> {
       onRetry: () => setState(() {
         _addresses = AppScope.of(context).api.addresses();
       }),
+      loading: const Padding(
+        padding: EdgeInsets.only(top: Space.l),
+        child: SkeletonList(count: 3, itemHeight: 76),
+      ),
       builder: (addresses) {
         final location = _location;
+        final pinned = location != null && location.address == null;
         return ListView(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(Space.gutter, Space.l, Space.gutter, Space.xl),
           children: [
             if (addresses.isNotEmpty) ...[
-              Text(s.savedAddresses, style: Theme.of(context).textTheme.titleSmall),
-              RadioGroup<String>(
-                groupValue: location?.address?.id,
-                onChanged: (id) => _selectAddress(addresses.firstWhere((a) => a.id == id)),
-                child: Column(
-                  children: [
-                    for (final a in addresses)
-                      RadioListTile<String>(
-                        value: a.id,
-                        title: Text(a.label),
-                        subtitle: a.summary.isEmpty ? null : Text(a.summary),
-                      ),
-                  ],
+              Text(s.savedAddresses, style: context.text.titleSmall),
+              const SizedBox(height: Space.s),
+              for (final a in addresses)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.s),
+                  child: SelectableCard(
+                    selected: location?.address?.id == a.id,
+                    onTap: () => _selectAddress(a),
+                    padding: const EdgeInsets.all(Space.m),
+                    child: AddressTile.address(a),
+                  ),
                 ),
-              ),
+              const SizedBox(height: Space.m),
+              Text(s.otherPlace, style: context.text.titleSmall),
+              const SizedBox(height: Space.s),
             ],
-            ListTile(
+            SelectableCard(
               key: const Key('pinOnMap'),
-              leading: const Icon(Icons.map_outlined),
-              title: Text(s.pinLocation),
-              subtitle: location != null && location.address == null ? Text(s.locationSet) : null,
-              selected: location != null && location.address == null,
+              selected: pinned,
               onTap: _pickOnMap,
+              padding: const EdgeInsets.all(Space.m),
+              child: AddressTile(
+                label: s.pinLocation,
+                summary: pinned ? s.locationSet : s.pinLocationHint,
+                icon: Icons.map_outlined,
+                trailing: Icon(Icons.adaptive.arrow_forward, size: 18, color: context.palette.textMuted),
+              ),
             ),
-            ListTile(
-              leading: const Icon(Icons.add_location_alt_outlined),
-              title: Text(s.addAddress),
+            const SizedBox(height: Space.s),
+            SurfaceCard(
               onTap: _saveNewAddress,
+              padding: const EdgeInsets.all(Space.m),
+              child: AddressTile(
+                label: s.addAddress,
+                summary: s.addAddressHint,
+                icon: Icons.add_location_alt_outlined,
+                trailing: Icon(Icons.add, color: context.colors.primary),
+              ),
             ),
             if (location != null) ...[
-              const SizedBox(height: 8),
-              MapPreview(latitude: location.latitude, longitude: location.longitude),
-              const SizedBox(height: 8),
-              if (_checkingCoverage)
-                Text(s.checkingCoverage)
-              else if (_coverage != null)
-                Row(
-                  children: [
-                    Icon(
-                      _coverage!.isCovered ? Icons.check_circle : Icons.info_outline,
-                      color: _coverage!.isCovered ? Colors.green.shade700 : Theme.of(context).colorScheme.error,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(_coverage!.isCovered ? s.covered(_coverage!.areaName ?? '') : s.notCovered)),
-                  ],
-                ),
+              const SizedBox(height: Space.l),
+              _CoveredMap(location: location, checking: _checkingCoverage, coverage: _coverage),
             ],
           ],
         );
       },
     ),
   );
+
+  // ---------- what ----------
 
   Widget _what(S s) => FutureBuilder(
     future: _vehicles,
@@ -442,13 +502,24 @@ class _BookScreenState extends State<BookScreen> {
       onRetry: () => setState(() {
         _vehicles = _loadVehicles();
       }),
+      loading: const Padding(
+        padding: EdgeInsets.only(top: Space.l),
+        child: SkeletonList(count: 2, itemHeight: 120),
+      ),
       builder: (vehicles) => ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(Space.gutter, Space.l, Space.gutter, Space.xl),
         children: [
-          if (vehicles.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Text(s.noVehicles)),
-          if (vehicles.length > 1) Text(s.chooseCars, style: Theme.of(context).textTheme.titleSmall),
-          for (final v in vehicles) _vehicleCard(s, v, single: vehicles.length == 1),
-          OutlinedButton.icon(onPressed: _addVehicle, icon: const Icon(Icons.add), label: Text(s.addVehicle)),
+          if (vehicles.isEmpty) EmptyState(icon: Icons.directions_car_outlined, title: s.noVehicles, compact: true),
+          if (vehicles.length > 1) ...[
+            Text(s.chooseCars, style: context.text.titleSmall),
+            const SizedBox(height: Space.s),
+          ],
+          for (final v in vehicles)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.m),
+              child: _vehicleCard(s, v, single: vehicles.length == 1),
+            ),
+          PrimaryButton(label: s.addVehicle, icon: Icons.add, tone: ButtonTone.outlined, onPressed: _addVehicle),
         ],
       ),
     ),
@@ -456,131 +527,162 @@ class _BookScreenState extends State<BookScreen> {
 
   Widget _vehicleCard(S s, Vehicle vehicle, {required bool single}) {
     final choice = _choices[vehicle.id];
-    return Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          CheckboxListTile(
-            value: choice != null,
-            onChanged: single && choice != null ? null : (v) => _toggleVehicle(vehicle, v ?? false),
-            title: Text('${vehicle.title} · ${vehicle.plateNumber}'),
-            subtitle: Text(vehicle.category.name),
-          ),
-          if (choice != null)
-            FutureBuilder(
-              future: _catalogFor(vehicle.category.id),
-              builder: (context, snapshot) => Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: AsyncView(
-                  snapshot: snapshot,
-                  onRetry: () => setState(() => _catalog.remove(vehicle.category.id)),
-                  builder: (catalog) {
-                    final (packages, extras) = catalog;
-                    if (packages.isEmpty) return Text(s.noPackagesForVehicle);
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(s.choosePackage, style: Theme.of(context).textTheme.labelLarge),
-                        RadioGroup<String>(
-                          groupValue: choice.package?.id,
-                          onChanged: (id) => setState(() {
-                            choice.package = packages.firstWhere((p) => p.id == id);
-                            choice.slot = null;
-                            _invalidateQuote();
-                          }),
-                          child: Column(
-                            children: [
-                              for (final p in packages)
-                                RadioListTile<String>(
-                                  key: Key('package-${vehicle.id}-${p.id}'),
-                                  contentPadding: EdgeInsets.zero,
-                                  value: p.id,
-                                  title: Text(p.name),
-                                  subtitle: Text(
-                                    '${formatMoney(p.priceFor(vehicle.category.id)?.price ?? 0)} ${s.jod} · ${p.priceFor(vehicle.category.id)?.durationMinutes ?? 0} ${s.minutes}',
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        if (extras.isNotEmpty) ...[
-                          Text(s.extras, style: Theme.of(context).textTheme.labelLarge),
-                          const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              for (final e in extras)
-                                FilterChip(
-                                  label: Text('${e.name} +${formatMoney(e.priceFor(vehicle.category.id)?.price ?? 0)}'),
-                                  selected: choice.extraIds.contains(e.id),
-                                  onSelected: (on) => setState(() {
-                                    on ? choice.extraIds.add(e.id) : choice.extraIds.remove(e.id);
-                                    choice.slot = null;
-                                    _invalidateQuote();
-                                  }),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    );
-                  },
+    return SelectableCard(
+      multiple: true,
+      selected: choice != null,
+      onTap: single && choice != null ? null : () => _toggleVehicle(vehicle, choice == null),
+      padding: const EdgeInsets.all(Space.m),
+      child: AnimatedSize(
+        duration: Motion.of(context, Motion.medium),
+        curve: Motion.curve,
+        alignment: AlignmentDirectional.topStart,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: Space.l),
+              child: VehicleTile(vehicle: vehicle),
+            ),
+            if (choice != null)
+              FutureBuilder(
+                future: _catalogFor(vehicle.category.id),
+                builder: (context, snapshot) => Padding(
+                  padding: const EdgeInsets.only(top: Space.m),
+                  child: AsyncView(
+                    snapshot: snapshot,
+                    onRetry: () => setState(() => _catalog.remove(vehicle.category.id)),
+                    loading: const SkeletonShimmer(child: SkeletonBox(height: 72, radius: Radii.control)),
+                    builder: (catalog) => _choicesFor(s, vehicle, choice, catalog),
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
+  Widget _choicesFor(S s, Vehicle vehicle, _Choice choice, (List<ServicePackage>, List<Extra>) catalog) {
+    final (packages, extras) = catalog;
+    if (packages.isEmpty) return Text(s.noPackagesForVehicle, style: context.text.bodyMedium);
+    final category = vehicle.category.id;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(),
+        const SizedBox(height: Space.m),
+        Text(s.choosePackage, style: context.text.labelLarge),
+        const SizedBox(height: Space.s),
+        for (final p in packages)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.s),
+            child: SelectableCard(
+              key: Key('package-${vehicle.id}-${p.id}'),
+              selected: choice.package?.id == p.id,
+              padding: const EdgeInsets.all(Space.m),
+              onTap: () => setState(() {
+                choice.package = p;
+                choice.slot = null;
+                _invalidateQuote();
+              }),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: Radii.smallAll,
+                    child: PackageImage(url: p.imageUrl, width: 52, height: 52),
+                  ),
+                  const SizedBox(width: Space.m),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p.name, style: context.text.titleSmall),
+                        Text(
+                          s.minutesRange(
+                            p.priceFor(category)?.durationMinutes ?? 0,
+                            p.priceFor(category)?.durationMinutes ?? 0,
+                          ),
+                          style: context.text.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: Space.l),
+                    child: PriceText(p.priceFor(category)?.price ?? 0),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        if (extras.isNotEmpty) ...[
+          const SizedBox(height: Space.s),
+          Text(s.extras, style: context.text.labelLarge),
+          const SizedBox(height: Space.s),
+          Wrap(
+            spacing: Space.s,
+            runSpacing: Space.s,
+            children: [
+              for (final e in extras)
+                FilterChip(
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${e.name} +${formatMoney(e.priceFor(category)?.price ?? 0)}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: Space.xs),
+                      Text(s.plusMinutes(e.priceFor(category)?.durationMinutes ?? 0), style: context.text.labelSmall),
+                    ],
+                  ),
+                  selected: choice.extraIds.contains(e.id),
+                  onSelected: (on) => setState(() {
+                    on ? choice.extraIds.add(e.id) : choice.extraIds.remove(e.id);
+                    choice.slot = null;
+                    _invalidateQuote();
+                  }),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  // ---------- when ----------
+
   Widget _when(S s) {
-    final locale = Localizations.localeOf(context).languageCode;
-    final today = _today();
     final selected = _selected;
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.only(top: Space.l, bottom: Space.xl),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(s.chooseDay, style: Theme.of(context).textTheme.titleSmall),
+          padding: const EdgeInsets.symmetric(horizontal: Space.gutter),
+          child: Text(s.chooseDay, style: context.text.titleSmall),
         ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 64,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            scrollDirection: Axis.horizontal,
-            itemCount: bookingDays,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, i) {
-              final day = today.add(Duration(days: i));
-              final label = i == 0
-                  ? s.today
-                  : i == 1
-                  ? s.tomorrow
-                  : formatWeekday(day, locale);
-              return ChoiceChip(
-                key: Key('day-$i'),
-                label: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [Text(label), Text(formatShortDate(day, locale))],
-                ),
-                selected: day == _day,
-                onSelected: (_) => setState(() {
-                  _day = day;
-                  _clearSlots();
-                }),
-              );
-            },
-          ),
+        const SizedBox(height: Space.s),
+        DayStrip(
+          first: _today(),
+          count: bookingDays,
+          selected: _day,
+          onSelected: (day) => setState(() {
+            _day = day;
+            _clearSlots();
+          }),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: Space.m),
         FutureBuilder(
           future: Future.wait([for (final v in selected) _availabilityFor(v)]),
           builder: (context, snapshot) => AsyncView(
             snapshot: snapshot,
             onRetry: () => setState(_availability.clear),
+            loading: const Padding(
+              padding: EdgeInsets.only(top: Space.s),
+              child: SkeletonList(count: 1, itemHeight: 160),
+            ),
             builder: (results) {
               final loaded = {for (var i = 0; i < selected.length; i++) selected[i].id: results[i]};
               return Column(
@@ -589,20 +691,19 @@ class _BookScreenState extends State<BookScreen> {
                   for (final v in selected)
                     Section(
                       title: selected.length == 1 ? s.chooseTime : '${v.title} · ${v.plateNumber}',
+                      icon: Icons.schedule,
                       child: loaded[v.id]!.slots.isEmpty
-                          ? Text(s.noSlots)
-                          : Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final slot in loaded[v.id]!.slots)
-                                  ChoiceChip(
-                                    key: Key('slot-${v.id}-${slot.startsAt.toIso8601String()}'),
-                                    label: Text(formatTime(slot.startsAt, locale)),
-                                    selected: _choices[v.id]!.slot?.startsAt == slot.startsAt,
-                                    onSelected: (_) => _pickSlot(v, slot, loaded),
-                                  ),
-                              ],
+                          ? EmptyState(
+                              icon: Icons.event_busy,
+                              title: s.noSlots,
+                              message: s.tryAnotherDay,
+                              compact: true,
+                            )
+                          : SlotGrid(
+                              slots: loaded[v.id]!.slots,
+                              selected: _choices[v.id]!.slot?.startsAt,
+                              keyPrefix: 'slot-${v.id}-',
+                              onSelected: (slot) => _pickSlot(v, slot, loaded),
                             ),
                     ),
                 ],
@@ -614,16 +715,28 @@ class _BookScreenState extends State<BookScreen> {
     );
   }
 
+  // ---------- review ----------
+
   Widget _review(S s) {
     final locale = Localizations.localeOf(context).languageCode;
     final location = _location!;
+    final palette = context.palette;
     return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.only(top: Space.s, bottom: Space.xl),
       children: [
-        Section(title: s.location, child: Text(location.address?.label ?? (_coverage?.areaName ?? s.pinLocation))),
+        Section(
+          title: s.location,
+          icon: Icons.place_outlined,
+          child: AddressTile(
+            label: location.address?.label ?? s.pinLocation,
+            summary: [?location.address?.summary, ?_coverage?.areaName].where((x) => x.isNotEmpty).join(' · '),
+            icon: location.address == null ? Icons.map_outlined : null,
+          ),
+        ),
         for (final item in _items)
           Section(
             title: '${item.vehicle.title} · ${item.vehicle.plateNumber}',
+            icon: Icons.directions_car_outlined,
             child: FutureBuilder(
               future: _catalogFor(item.vehicle.category.id),
               builder: (context, snapshot) {
@@ -633,13 +746,27 @@ class _BookScreenState extends State<BookScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      '${formatDay(businessTime(item.slot.startsAt), locale)} · ${formatTime(item.slot.startsAt, locale)}',
-                      style: Theme.of(context).textTheme.titleSmall,
+                    Row(
+                      children: [
+                        DateBlock(at: item.slot.startsAt, highlight: true),
+                        const SizedBox(width: Space.m),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(formatDay(businessTime(item.slot.startsAt), locale), style: context.text.titleSmall),
+                              Text(
+                                '${formatTime(item.slot.startsAt, locale)} – ${formatTime(item.slot.endsAt, locale)}',
+                                style: context.text.bodyMedium!.copyWith(fontFeatures: tabular),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 4),
-                    _priceRow(item.package.name, item.package.priceFor(category)?.price ?? 0),
-                    for (final e in extras) _priceRow(e.name, e.priceFor(category)?.price ?? 0),
+                    const SizedBox(height: Space.m),
+                    PriceRow(label: item.package.name, amount: item.package.priceFor(category)?.price ?? 0),
+                    for (final e in extras) PriceRow(label: '+ ${e.name}', amount: e.priceFor(category)?.price ?? 0),
                   ],
                 );
               },
@@ -647,39 +774,61 @@ class _BookScreenState extends State<BookScreen> {
           ),
         Section(
           title: s.coupon,
-          child: _appliedCoupon == null
-              ? Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        key: const Key('coupon'),
-                        controller: _coupon,
-                        textCapitalization: TextCapitalization.characters,
-                        textDirection: TextDirection.ltr,
-                        decoration: InputDecoration(hintText: s.optional, isDense: true),
+          icon: Icons.local_offer_outlined,
+          child: AnimatedSwitcher(
+            duration: Motion.of(context, Motion.fast),
+            child: _appliedCoupon == null
+                ? Row(
+                    key: const ValueKey('entry'),
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('coupon'),
+                          controller: _coupon,
+                          textCapitalization: TextCapitalization.characters,
+                          textDirection: TextDirection.ltr,
+                          decoration: InputDecoration(hintText: s.optional, isDense: true),
+                        ),
                       ),
+                      const SizedBox(width: Space.s),
+                      FilledButton.tonal(
+                        style: FilledButton.styleFrom(minimumSize: const Size(72, 48)),
+                        onPressed: () {
+                          final code = _coupon.text.trim();
+                          if (code.isNotEmpty) _loadQuote(code);
+                        },
+                        child: Text(s.apply),
+                      ),
+                    ],
+                  )
+                : Container(
+                    key: const ValueKey('applied'),
+                    padding: const EdgeInsetsDirectional.only(start: Space.m),
+                    decoration: BoxDecoration(
+                      color: palette.success.withValues(alpha: 0.1),
+                      borderRadius: Radii.controlAll,
                     ),
-                    const SizedBox(width: 8),
-                    FilledButton.tonal(
-                      onPressed: () {
-                        final code = _coupon.text.trim();
-                        if (code.isNotEmpty) _loadQuote(code);
-                      },
-                      child: Text(s.apply),
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle, color: palette.success, size: 20),
+                        const SizedBox(width: Space.s),
+                        Expanded(
+                          child: Text(
+                            _appliedCoupon!,
+                            textDirection: TextDirection.ltr,
+                            textAlign: TextAlign.start,
+                            style: context.text.titleSmall,
+                          ),
+                        ),
+                        TextButton(onPressed: () => _loadQuote(null), child: Text(s.remove)),
+                      ],
                     ),
-                  ],
-                )
-              : Row(
-                  children: [
-                    const Icon(Icons.local_offer_outlined),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(_appliedCoupon!, textDirection: TextDirection.ltr)),
-                    TextButton(onPressed: () => _loadQuote(null), child: Text(s.remove)),
-                  ],
-                ),
+                  ),
+          ),
         ),
         Section(
           title: s.notes,
+          icon: Icons.sticky_note_2_outlined,
           child: TextField(
             controller: _notes,
             maxLength: 500,
@@ -688,7 +837,8 @@ class _BookScreenState extends State<BookScreen> {
           ),
         ),
         Section(
-          title: s.total,
+          title: s.bookingSummary,
+          icon: Icons.receipt_long_outlined,
           child: FutureBuilder(
             future: _quote,
             builder: (context, snapshot) => AsyncView(
@@ -698,36 +848,170 @@ class _BookScreenState extends State<BookScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (quote.discount > 0) ...[
-                    _priceRow(s.subtotal, quote.subtotal),
-                    _priceRow('${s.discount} (${quote.couponCode})', -quote.discount, color: Colors.green.shade700),
-                    const Divider(),
+                    PriceRow(label: s.subtotal, amount: quote.subtotal),
+                    PriceRow(
+                      label: '${s.discount} (${quote.couponCode})',
+                      amount: -quote.discount,
+                      color: palette.success,
+                    ),
+                    const SizedBox(height: Space.xs),
+                    const DashedDivider(),
+                    const SizedBox(height: Space.xs),
                   ],
-                  _priceRow(s.total, quote.total, bold: true),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(Icons.payments_outlined, size: 18),
-                      const SizedBox(width: 6),
-                      Expanded(child: Text(s.payCash, style: Theme.of(context).textTheme.bodySmall)),
-                    ],
-                  ),
+                  PriceRow(label: s.total, amount: quote.total, total: true),
                 ],
               ),
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.gutter, vertical: Space.s - 2),
+          child: Container(
+            padding: const EdgeInsets.all(Space.m + 2),
+            decoration: BoxDecoration(
+              color: palette.gold.withValues(alpha: 0.16),
+              borderRadius: Radii.controlAll,
+              border: Border.all(color: palette.gold.withValues(alpha: 0.5)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.cashNote, style: context.text.titleSmall),
+                const SizedBox(height: Space.xs),
+                Text(s.payCash, style: context.text.bodySmall),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.gutter, Space.s, Space.gutter, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.event_repeat, size: 18, color: palette.textSecondary),
+              const SizedBox(width: Space.s),
+              Expanded(child: Text(s.changeNote, style: context.text.bodySmall)),
+            ],
+          ),
+        ),
       ],
     );
   }
+}
 
-  Widget _priceRow(String label, double amount, {bool bold = false, Color? color}) {
-    final style = TextStyle(fontWeight: bold ? FontWeight.bold : null, color: color);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
+/// The four steps as segments with their names; done and current steps are filled.
+class _StepIndicator extends StatelessWidget {
+  const _StepIndicator({required this.step, required this.names});
+
+  final int step;
+  final List<String> names;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final colors = context.colors;
+    final palette = context.palette;
+    return Semantics(
+      label: s.stepOf(step + 1, names.length, names[step]),
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s),
+        child: Row(
+          children: [
+            for (var i = 0; i < names.length; i++) ...[
+              if (i > 0) const SizedBox(width: Space.s),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedContainer(
+                      duration: Motion.of(context, Motion.medium),
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: i < step ? palette.success : (i == step ? palette.gold : palette.border),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    const SizedBox(height: Space.xs),
+                    Text(
+                      names[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.text.labelSmall!.copyWith(
+                        color: i <= step ? colors.onSurface : palette.textMuted,
+                        fontWeight: i == step ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The chosen place on a rounded map with the coverage result on top.
+class _CoveredMap extends StatelessWidget {
+  const _CoveredMap({required this.location, required this.checking, required this.coverage});
+
+  final BookingLocation location;
+  final bool checking;
+  final Coverage? coverage;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final palette = context.palette;
+    final covered = coverage?.isCovered ?? false;
+    final color = checking || coverage == null
+        ? palette.textSecondary
+        : (covered ? palette.success : context.colors.error);
+    final text = checking || coverage == null
+        ? s.checkingCoverage
+        : covered
+        ? s.covered(coverage!.areaName ?? '')
+        : s.notCovered;
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      child: Stack(
         children: [
-          Expanded(child: Text(label, style: style)),
-          Text('${amount < 0 ? '−' : ''}${formatMoney(amount.abs())} ${S.of(context).jod}', style: style),
+          MapPreview(latitude: location.latitude, longitude: location.longitude, height: 170),
+          PositionedDirectional(
+            top: Space.m,
+            start: Space.m,
+            end: Space.m,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                liveRegion: true,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.s),
+                  decoration: BoxDecoration(
+                    color: context.colors.surface,
+                    borderRadius: BorderRadius.circular(40),
+                    boxShadow: palette.softShadow,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (checking)
+                        SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: color))
+                      else
+                        Icon(covered ? Icons.check_circle : Icons.info_outline, size: 18, color: color),
+                      const SizedBox(width: Space.s),
+                      Flexible(
+                        child: Text(text, style: context.text.labelMedium!.copyWith(color: color)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

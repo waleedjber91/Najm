@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../design/tokens.dart';
 import '../l10n/strings.dart';
+import '../widgets/auth_shell.dart';
 import '../widgets/feedback.dart';
+import '../widgets/ui/primary_button.dart';
 
 /// Shown once after the first sign-in: the name the team will use.
 class ProfileSetupScreen extends StatefulWidget {
@@ -50,34 +53,37 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final state = AppScope.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        actions: [TextButton(onPressed: state.profileDone, child: Text(s.skip))],
+    return AuthShell(
+      title: s.welcome,
+      subtitle: s.tagline,
+      trailing: (foreground) => TextButton(
+        style: TextButton.styleFrom(foregroundColor: foreground),
+        onPressed: state.profileDone,
+        child: Text(s.skip),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(s.welcome, style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              Text(s.welcomeHint),
-              const SizedBox(height: 24),
-              TextField(
-                key: const Key('fullName'),
-                controller: _name,
-                autofocus: true,
-                maxLength: 100,
-                textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(labelText: s.fullName),
-                onSubmitted: (_) => _save(),
-              ),
-              const SizedBox(height: 8),
-              FilledButton(onPressed: _busy ? null : _save, child: Text(s.continueLabel)),
-            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s.welcomeHint, style: context.text.headlineSmall),
+          const SizedBox(height: Space.xl),
+          TextField(
+            key: const Key('fullName'),
+            controller: _name,
+            autofocus: true,
+            maxLength: 100,
+            textCapitalization: TextCapitalization.words,
+            autofillHints: const [AutofillHints.name],
+            style: context.text.titleMedium,
+            decoration: InputDecoration(
+              labelText: s.fullName,
+              counterText: '',
+              prefixIcon: const Icon(Icons.person_outline),
+            ),
+            onSubmitted: (_) => _save(),
           ),
-        ),
+          const SizedBox(height: Space.xl),
+          PrimaryButton(key: const Key('saveProfile'), label: s.continueLabel, loading: _busy, onPressed: _save),
+        ],
       ),
     );
   }

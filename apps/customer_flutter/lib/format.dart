@@ -25,3 +25,9 @@ String formatWeekday(DateTime day, String locale) => DateFormat.E(locale).format
 
 /// Day and month of a business-time day ("5 Dec").
 String formatShortDate(DateTime day, String locale) => DateFormat.MMMd(locale).format(day);
+
+/// Short month of a business-time day ("Dec" / "ديسمبر").
+String formatMonthShort(DateTime day, String locale) => DateFormat.MMM(locale).format(day);
+
+/// Day number of a business-time day, in Latin digits ("5").
+String formatDayNumber(DateTime day) => '${day.day}';

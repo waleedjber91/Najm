@@ -5,9 +5,9 @@ import 'api/api_client.dart';
 import 'api/token_store.dart';
 import 'app_state.dart';
 import 'config.dart';
+import 'design/app_theme.dart';
 import 'screens/home_screen.dart';
-import 'screens/profile_setup_screen.dart';
-import 'screens/sign_in_screen.dart';
+import 'screens/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,16 +34,14 @@ class NajmCustomerApp extends StatelessWidget {
           locale: state.locale,
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
-          theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: state.branding.primaryColor),
-            inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-          ),
+          theme: buildTheme(state.branding, Brightness.light),
+          darkTheme: buildTheme(state.branding, Brightness.dark),
+          // Signing in happens in a pushed route (see requireSignIn), so Home stays underneath it
+          // and continues what the customer tapped.
           home: !state.ready
               ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-              : !state.signedIn
-              ? const SignInScreen()
-              : state.needsProfile
-              ? const ProfileSetupScreen()
+              : !state.welcomeSeen && !state.signedIn
+              ? const WelcomeScreen()
               : const HomeScreen(),
         ),
       ),

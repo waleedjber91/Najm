@@ -10,8 +10,9 @@ class Branding {
     this.defaultLanguage = 'ar',
   });
 
-  /// Used until the server's branding arrives, and when it cannot be loaded.
-  static const defaults = Branding(nameEn: 'Najm', nameAr: 'نجم', primaryColor: Color(0xFF0B5FFF));
+  /// Used until the server's branding arrives, and when it cannot be loaded. Night navy, the colour the design
+  /// is tuned for (admins can set it in Branding).
+  static const defaults = Branding(nameEn: 'Najm', nameAr: 'نجم', primaryColor: Color(0xFF0B1F3A));
 
   factory Branding.fromJson(Map<String, dynamic> j) {
     final name = j['appName'] as Map<String, dynamic>? ?? const {};

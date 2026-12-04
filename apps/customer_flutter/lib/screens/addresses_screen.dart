@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
 import '../widgets/map.dart';
+import '../widgets/ui/ui.dart';
 
 /// The customer's saved addresses: add, edit, remove, default.
 class AddressesScreen extends StatefulWidget {
@@ -63,41 +64,43 @@ class _AddressesScreenState extends State<AddressesScreen> {
         builder: (context, snapshot) => AsyncView(
           snapshot: snapshot,
           onRetry: _refresh,
+          loading: const Padding(
+            padding: EdgeInsets.only(top: Space.s),
+            child: SkeletonList(count: 2, itemHeight: 76),
+          ),
           builder: (addresses) => RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
-              padding: const EdgeInsets.only(bottom: 96),
+              padding: const EdgeInsets.fromLTRB(Space.gutter, Space.s, Space.gutter, 96),
               children: [
-                if (addresses.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(48),
-                    child: Center(child: Text(s.noAddresses)),
-                  ),
+                if (addresses.isEmpty) EmptyState(icon: Icons.place_outlined, title: s.noAddresses),
                 for (final a in addresses)
-                  ListTile(
-                    leading: const CircleAvatar(child: Icon(Icons.place_outlined)),
-                    title: Text(a.label),
-                    subtitle: a.summary.isEmpty ? null : Text(a.summary),
-                    onTap: () => _edit(a),
-                    trailing: PopupMenuButton<String>(
-                      itemBuilder: (_) => [
-                        PopupMenuItem(value: 'edit', child: Text(s.edit)),
-                        if (!a.isDefault) PopupMenuItem(value: 'default', child: Text(s.makeDefault)),
-                        PopupMenuItem(value: 'delete', child: Text(s.delete)),
-                      ],
-                      onSelected: (action) async {
-                        switch (action) {
-                          case 'edit':
-                            await _edit(a);
-                          case 'default':
-                            await _act(() => api.setDefaultAddress(a.id));
-                          case 'delete':
-                            if (await confirm(context, s.confirmDelete)) await _act(() => api.deleteAddress(a.id));
-                        }
-                      },
-                      child: a.isDefault
-                          ? Chip(label: Text(s.defaultLabel), visualDensity: VisualDensity.compact)
-                          : const Icon(Icons.more_vert),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Space.m),
+                    child: SurfaceCard(
+                      onTap: () => _edit(a),
+                      padding: const EdgeInsetsDirectional.fromSTEB(Space.m, Space.m, Space.xs, Space.m),
+                      child: AddressTile.address(
+                        a,
+                        trailing: PopupMenuButton<String>(
+                          tooltip: s.more,
+                          itemBuilder: (_) => [
+                            PopupMenuItem(value: 'edit', child: Text(s.edit)),
+                            if (!a.isDefault) PopupMenuItem(value: 'default', child: Text(s.makeDefault)),
+                            PopupMenuItem(value: 'delete', child: Text(s.delete)),
+                          ],
+                          onSelected: (action) async {
+                            switch (action) {
+                              case 'edit':
+                                await _edit(a);
+                              case 'default':
+                                await _act(() => api.setDefaultAddress(a.id));
+                              case 'delete':
+                                if (await confirm(context, s.confirmDelete)) await _act(() => api.deleteAddress(a.id));
+                            }
+                          },
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -206,49 +209,94 @@ class _AddressFormState extends State<AddressForm> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final label = _fields['label']!;
     return Scaffold(
       appBar: AppBar(title: Text(widget.address == null ? s.addAddress : s.editAddress)),
+      bottomNavigationBar: StickyCtaBar(
+        button: PrimaryButton(label: s.save, loading: _busy, onPressed: _save),
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(Space.gutter, Space.s, Space.gutter, Space.xl),
         children: [
           if (_point == null)
-            OutlinedButton.icon(
+            SurfaceCard(
               key: const Key('pickOnMap'),
-              onPressed: _pick,
-              icon: const Icon(Icons.map_outlined),
-              label: Text(s.pickOnMap),
+              onTap: _pick,
+              child: AddressTile(
+                label: s.pickOnMap,
+                summary: s.pinLocationHint,
+                icon: Icons.map_outlined,
+                trailing: Icon(Icons.adaptive.arrow_forward, size: 18, color: context.palette.textMuted),
+              ),
             )
-          else ...[
-            MapPreview(latitude: _point!.latitude, longitude: _point!.longitude),
-            TextButton.icon(
-              onPressed: _pick,
-              icon: const Icon(Icons.edit_location_alt_outlined),
-              label: Text(s.changeLocation),
+          else
+            SurfaceCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  MapPreview(latitude: _point!.latitude, longitude: _point!.longitude, height: 150),
+                  TextButton.icon(
+                    onPressed: _pick,
+                    icon: const Icon(Icons.edit_location_alt_outlined),
+                    label: Text(s.changeLocation),
+                  ),
+                ],
+              ),
             ),
-          ],
-          const SizedBox(height: 12),
+          SectionHeader(
+            title: s.label,
+            padding: const EdgeInsetsDirectional.only(top: Space.xl, bottom: Space.m),
+          ),
+          ListenableBuilder(
+            listenable: label,
+            builder: (context, _) => Wrap(
+              spacing: Space.s,
+              children: [
+                for (final (kind, name) in [
+                  (AddressKind.home, s.placeHome),
+                  (AddressKind.work, s.work),
+                  (AddressKind.other, s.other),
+                ])
+                  ChoiceChip(
+                    avatar: Icon(addressIcon(kind), size: 18),
+                    label: Text(name),
+                    showCheckmark: false,
+                    selected: label.text.trim().isNotEmpty && addressKind(label.text) == kind && label.text == name,
+                    onSelected: (_) => label.text = name,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.m),
           _field('label', s.label, hint: s.labelHint, maxLength: 50),
+          SectionHeader(
+            title: s.placeDetails,
+            padding: const EdgeInsetsDirectional.only(top: Space.m, bottom: Space.m),
+          ),
           _field('street', s.street),
           Row(
             children: [
               Expanded(child: _field('buildingNumber', s.building)),
-              const SizedBox(width: 8),
+              const SizedBox(width: Space.s),
               Expanded(child: _field('floor', s.floor)),
-              const SizedBox(width: 8),
+              const SizedBox(width: Space.s),
               Expanded(child: _field('apartment', s.apartment)),
             ],
           ),
           _field('landmark', s.landmark),
+          SectionHeader(
+            title: s.forTheTeam,
+            padding: const EdgeInsetsDirectional.only(top: Space.m, bottom: Space.m),
+          ),
           _field('accessInstructions', s.accessInstructions, maxLength: 500, maxLines: 3),
           Row(
             children: [
               Expanded(child: _field('gateCode', s.gateCode, ltr: true)),
-              const SizedBox(width: 8),
+              const SizedBox(width: Space.s),
               Expanded(child: _field('parkingDetails', s.parking)),
             ],
           ),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: _busy ? null : _save, child: Text(s.save)),
         ],
       ),
     );

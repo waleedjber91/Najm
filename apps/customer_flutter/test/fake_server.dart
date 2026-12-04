@@ -125,6 +125,9 @@ class FakeServer {
   final bookings = <Map<String, dynamic>>[];
   String? rejectCoupon;
 
+  /// What the sign-in answers: a brand-new account goes through the profile setup.
+  bool newUser = false;
+
   List<String> get paths => [for (final r in requests) '${r.method} ${r.url.path}'];
 
   MockClient get client => MockClient((r) async {
@@ -148,6 +151,17 @@ class FakeServer {
           'email': null,
           'preferredLanguage': 'ar',
         });
+      case ('POST', '/auth/otp/request'):
+        return json({'expiresInSeconds': 300, 'resendAfterSeconds': 60}, 202);
+      case ('POST', '/auth/otp/verify'):
+        return json(auth('a', 'r', isNewUser: newUser));
+      case ('POST', '/auth/logout'):
+        return http.Response('', 204);
+      case ('GET', '/catalog/vehicle-categories'):
+        return json([
+          {'id': 'sedan', 'name': 'Sedan'},
+          {'id': 'suv', 'name': 'SUV'},
+        ]);
       case ('GET', '/catalog/packages'):
         return json([packageJson]);
       case ('GET', '/catalog/extras'):
