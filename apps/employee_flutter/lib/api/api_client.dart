@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
+import 'branding.dart';
 import 'models.dart';
 import 'token_store.dart';
 
@@ -30,7 +31,7 @@ class OfflineException implements Exception {
 /// HTTP client for `/api/v1` with bearer auth and one automatic token refresh on 401.
 class ApiClient {
   ApiClient({required this.baseUrl, required this.tokens, http.Client? httpClient, this.onSignedOut})
-      : _http = httpClient ?? http.Client();
+    : _http = httpClient ?? http.Client();
 
   final String baseUrl;
   final TokenStore tokens;
@@ -50,7 +51,10 @@ class ApiClient {
   Future<void> restore() async => _session = await tokens.read();
 
   Uri _uri(String path, [Map<String, String?>? query]) {
-    final params = {for (final e in (query ?? const {}).entries) if (e.value != null) e.key: e.value!};
+    final params = {
+      for (final e in (query ?? const {}).entries)
+        if (e.value != null) e.key: e.value!,
+    };
     return Uri.parse('$baseUrl/api/v1$path').replace(queryParameters: params.isEmpty ? null : params);
   }
 
@@ -63,8 +67,12 @@ class ApiClient {
       _send('POST', '/auth/otp/request', body: {'mobile': mobile, 'app': 'Employee'}, auth: false);
 
   Future<void> verifyOtp(String mobile, String code) async {
-    final json = await _send('POST', '/auth/otp/verify',
-        body: {'mobile': mobile, 'code': code, 'app': 'Employee'}, auth: false) as Map<String, dynamic>;
+    final json = await _send(
+      'POST',
+      '/auth/otp/verify',
+      body: {'mobile': mobile, 'code': code, 'app': 'Employee'},
+      auth: false,
+    ) as Map<String, dynamic>;
     _session = Session.fromAuth(json);
     await tokens.write(_session!);
   }
@@ -87,8 +95,12 @@ class ApiClient {
       final current = _session;
       try {
         if (current == null) return false;
-        final json = await _send('POST', '/auth/refresh', body: {'refreshToken': current.refreshToken}, auth: false)
-            as Map<String, dynamic>;
+        final json = await _send(
+          'POST',
+          '/auth/refresh',
+          body: {'refreshToken': current.refreshToken},
+          auth: false,
+        ) as Map<String, dynamic>;
         _session = Session.fromAuth(json);
         await tokens.write(_session!);
         return true;
@@ -105,23 +117,25 @@ class ApiClient {
 
   // ---- employee ----
 
-  Future<EmployeeProfile> me() async => EmployeeProfile.fromJson(await _send('GET', '/employee/me') as Map<String, dynamic>);
+  Future<EmployeeProfile> me() async =>
+      EmployeeProfile.fromJson(await _send('GET', '/employee/me') as Map<String, dynamic>);
 
   Future<List<Shift>> shifts() async =>
       (await _send('GET', '/employee/shifts') as List).cast<Map<String, dynamic>>().map(Shift.fromJson).toList();
 
-  Future<List<JobSummary>> jobs(String date) async => (await _send('GET', '/employee/bookings', query: {'date': date})
-          as List)
-      .cast<Map<String, dynamic>>()
-      .map(JobSummary.fromJson)
-      .toList();
+  Future<List<JobSummary>> jobs(String date) async =>
+      (await _send('GET', '/employee/bookings', query: {'date': date}) as List)
+          .cast<Map<String, dynamic>>()
+          .map(JobSummary.fromJson)
+          .toList();
 
   Future<Job> job(String id) async => _job(await _send('GET', '/employee/bookings/$id'));
 
   // ---- notifications ----
 
   Future<NotificationPage> notifications({int page = 1, int pageSize = 50}) async => NotificationPage.fromJson(
-      await _send('GET', '/me/notifications', query: {'page': '$page', 'pageSize': '$pageSize'}) as Map<String, dynamic>);
+    await _send('GET', '/me/notifications', query: {'page': '$page', 'pageSize': '$pageSize'}) as Map<String, dynamic>,
+  );
 
   Future<void> markNotificationRead(String id) => _send('POST', '/me/notifications/$id/read');
 
@@ -164,8 +178,12 @@ class ApiClient {
   /// Records cash received. Reuse the same [idempotencyKey] when retrying after a network error,
   /// so the payment is never recorded twice.
   Future<Receipt> recordCash(String id, double amount, String idempotencyKey) async {
-    final json = await _send('POST', '/employee/bookings/$id/cash-payment',
-        body: {'amount': amount}, headers: {'Idempotency-Key': idempotencyKey}) as Map<String, dynamic>;
+    final json = await _send(
+      'POST',
+      '/employee/bookings/$id/cash-payment',
+      body: {'amount': amount},
+      headers: {'Idempotency-Key': idempotencyKey},
+    ) as Map<String, dynamic>;
     return Receipt.fromJson(json['receipt'] as Map<String, dynamic>);
   }
 
@@ -176,14 +194,24 @@ class ApiClient {
   Job _job(Object? json) => Job.fromJson(json as Map<String, dynamic>);
 
   Map<String, String> _headers({bool json = true, bool auth = true}) => {
-        'Accept': 'application/json',
-        'Accept-Language': language,
-        if (json) 'Content-Type': 'application/json',
-        if (auth && _session != null) 'Authorization': 'Bearer ${_session!.accessToken}',
-      };
+    'Accept': 'application/json',
+    'Accept-Language': language,
+    if (json) 'Content-Type': 'application/json',
+    if (auth && _session != null) 'Authorization': 'Bearer ${_session!.accessToken}',
+  };
 
-  Future<Object?> _send(String method, String path,
-      {Object? body, Map<String, String?>? query, Map<String, String>? headers, bool auth = true}) async {
+  /// Public branding (no sign-in needed).
+  Future<Branding> branding() async =>
+      Branding.fromJson(await _send('GET', '/branding', auth: false) as Map<String, dynamic>);
+
+  Future<Object?> _send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String?>? query,
+    Map<String, String>? headers,
+    bool auth = true,
+  }) async {
     Future<http.Response> call() {
       final request = http.Request(method, _uri(path, query))..headers.addAll(_headers(auth: auth));
       if (headers != null) request.headers.addAll(headers);

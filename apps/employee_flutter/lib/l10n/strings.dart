@@ -12,14 +12,19 @@ class S {
 
   String _(String arabic, String english) => ar ? arabic : english;
 
-  String get appName => _('نجم - الموظف', 'Najm Employee');
+  String get refresh => _('تحديث', 'Refresh');
+  String get previousDay => _('اليوم السابق', 'Previous day');
+  String get nextDay => _('اليوم التالي', 'Next day');
+
+  String appTitle(String name) => _('$name - الموظف', '$name Employee');
 
   // sign-in
   String get signInTitle => _('تسجيل دخول الموظف', 'Employee sign-in');
   String get mobile => _('رقم الموبايل', 'Mobile number');
   String get mobileHint => _('07XXXXXXXX', '07XXXXXXXX');
   String get sendCode => _('إرسال الرمز', 'Send code');
-  String codeSentTo(String mobile) => _('أرسلنا رمز التحقق عبر واتساب إلى $mobile', 'We sent a code on WhatsApp to $mobile');
+  String codeSentTo(String mobile) =>
+      _('أرسلنا رمز التحقق عبر واتساب إلى $mobile', 'We sent a code on WhatsApp to $mobile');
   String get code => _('رمز التحقق', 'Verification code');
   String get verify => _('دخول', 'Sign in');
   String get changeNumber => _('تغيير الرقم', 'Change number');
@@ -44,18 +49,19 @@ class S {
   String get unpaid => _('غير مدفوع', 'Unpaid');
 
   String status(JobStatus s) => switch (s) {
-        JobStatus.confirmed => _('مؤكد', 'Confirmed'),
-        JobStatus.onTheWay => _('في الطريق', 'On the way'),
-        JobStatus.arrived => _('وصل', 'Arrived'),
-        JobStatus.serviceStarted => _('قيد التنفيذ', 'In service'),
-        JobStatus.completed => _('مكتمل', 'Completed'),
-        JobStatus.cancelled => _('ملغى', 'Cancelled'),
-        JobStatus.customerUnavailable => _('العميل غير متاح', 'Customer unavailable'),
-      };
+    JobStatus.confirmed => _('مؤكد', 'Confirmed'),
+    JobStatus.onTheWay => _('في الطريق', 'On the way'),
+    JobStatus.arrived => _('وصل', 'Arrived'),
+    JobStatus.serviceStarted => _('قيد التنفيذ', 'In service'),
+    JobStatus.completed => _('مكتمل', 'Completed'),
+    JobStatus.cancelled => _('ملغى', 'Cancelled'),
+    JobStatus.customerUnavailable => _('العميل غير متاح', 'Customer unavailable'),
+  };
 
   // job
   String get customer => _('العميل', 'Customer');
-  String get contactLater => _('تظهر بيانات العميل قبل الموعد بقليل', 'Customer contact appears shortly before the job');
+  String get contactLater =>
+      _('تظهر بيانات العميل قبل الموعد بقليل', 'Customer contact appears shortly before the job');
   String get call => _('اتصال', 'Call');
   String get whatsapp => _('واتساب', 'WhatsApp');
   String get navigate => _('الملاحة', 'Navigate');
@@ -64,21 +70,23 @@ class S {
   String get services => _('الخدمات', 'Services');
   String get total => _('المجموع', 'Total');
   String get notes => _('ملاحظات', 'Notes');
-  String get attentionBlocked =>
-      _('هذه المهمة بانتظار قرار الإدارة ولا يمكن البدء بها الآن', 'Operations is reviewing this job; it cannot be started now');
+  String get attentionBlocked => _(
+    'هذه المهمة بانتظار قرار الإدارة ولا يمكن البدء بها الآن',
+    'Operations is reviewing this job; it cannot be started now',
+  );
 
   String addressPart(String key) => switch (key) {
-        'label' => _('الاسم', 'Label'),
-        'street' => _('الشارع', 'Street'),
-        'buildingNumber' => _('رقم البناية', 'Building'),
-        'floor' => _('الطابق', 'Floor'),
-        'apartment' => _('الشقة', 'Apartment'),
-        'landmark' => _('معلم قريب', 'Landmark'),
-        'accessInstructions' => _('تعليمات الوصول', 'Access'),
-        'gateCode' => _('رمز البوابة', 'Gate code'),
-        'parkingDetails' => _('الاصطفاف', 'Parking'),
-        _ => _('ملاحظات', 'Notes'),
-      };
+    'label' => _('الاسم', 'Label'),
+    'street' => _('الشارع', 'Street'),
+    'buildingNumber' => _('رقم البناية', 'Building'),
+    'floor' => _('الطابق', 'Floor'),
+    'apartment' => _('الشقة', 'Apartment'),
+    'landmark' => _('معلم قريب', 'Landmark'),
+    'accessInstructions' => _('تعليمات الوصول', 'Access'),
+    'gateCode' => _('رمز البوابة', 'Gate code'),
+    'parkingDetails' => _('الاصطفاف', 'Parking'),
+    _ => _('ملاحظات', 'Notes'),
+  };
 
   // steps
   String get setOff => _('أنا في الطريق', "I'm on the way");

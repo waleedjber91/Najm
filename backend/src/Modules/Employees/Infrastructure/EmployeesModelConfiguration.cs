@@ -40,5 +40,20 @@ internal sealed class EmployeesModelConfiguration : IModuleModelConfiguration
             period.HasIndex(u => new { u.EmployeeId, u.StartsAt });
             period.HasOne<Employee>().WithMany().HasForeignKey(u => u.EmployeeId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        modelBuilder.Entity<AttendanceRecord>(record =>
+        {
+            record.ToTable("attendance_records", Schema);
+            record.HasKey(r => r.Id);
+            record.Property(r => r.Id).ValueGeneratedNever();
+            record.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            record.Property(r => r.Notes).HasMaxLength(AttendanceRecord.MaxNotes);
+            record.Property(r => r.AdjustmentReason).HasMaxLength(AttendanceRecord.MaxReason);
+            record.Property(r => r.Version).IsRowVersion();
+            record.HasIndex(r => r.ShiftId).IsUnique();
+            record.HasIndex(r => r.EmployeeId);
+            record.HasOne<Employee>().WithMany().HasForeignKey(r => r.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            record.HasOne<EmployeeShift>().WithMany().HasForeignKey(r => r.ShiftId).OnDelete(DeleteBehavior.Restrict);
+        });
     }
 }

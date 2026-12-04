@@ -205,6 +205,30 @@ public sealed class AdminPaymentsController(
             summary.ByDate.Select(d => new DailyCashResponse(d.Date, d.Count, d.Amount)).ToList());
     }
 
+    /// <summary>Cash collected between two local dates (at most 93 days), confirmed and voided, as CSV in business time.</summary>
+    [HttpGet("payments/cash/export")]
+    [Produces("text/csv")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Export(DateOnly? from, DateOnly? to, Guid? employeeId, CancellationToken ct)
+    {
+        var range = DateRange.Create(from, to, time.LocalDate(clock.GetUtcNow()));
+        if (!range.IsSuccess)
+        {
+            return Failure(range.Error);
+        }
+
+        var payments = await queries.ExportAsync(range.Value.From, range.Value.To, employeeId, 50_000, ct);
+        var rows = await mapper.ToResponsesAsync(payments, ct);
+        return Csv.File(
+            $"cash-{range.Value.From:yyyy-MM-dd}-{range.Value.To:yyyy-MM-dd}.csv",
+            ["Receipt", "Booking", "Collected at", "Amount", "Currency", "Status", "Recorded by", "Employee code", "Employee", "Customer",
+             "Note", "Voided at", "Void reason"],
+            rows.Select(p => (IReadOnlyList<object?>)
+            [
+                p.ReceiptNumber, p.BookingReference, p.CollectedAt, p.Amount, p.Currency, p.Status.ToString(), p.RecordedBy.ToString(),
+                p.Employee?.Code, p.Employee?.Name, p.CustomerName, p.Note, p.VoidedAt, p.VoidReason,
+            ]));
+    }
     /// <summary>Voids a payment (reason required, audited). The booking becomes unpaid; cash can then be recorded again.</summary>
     [HttpPost("payments/{id:guid}/void")]
     [ProducesResponseType<CashPaymentResponse>(StatusCodes.Status200OK)]

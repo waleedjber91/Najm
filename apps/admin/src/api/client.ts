@@ -155,3 +155,32 @@ export function query(params: Record<string, string | number | undefined | null 
   const text = search.toString();
   return text ? `?${text}` : '';
 }
+
+/** Downloads a file (e.g. a CSV export) with the signed-in session and saves it under the server's file name. */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  let response = await send('GET', path);
+  if (response.status === 401 && session && (await refreshSession())) {
+    response = await send('GET', path);
+  }
+  if (!response.ok) {
+    let code: string | null = null;
+    let title = `HTTP ${response.status}`;
+    try {
+      const problem = (await response.json()) as { code?: string; title?: string };
+      code = problem.code ?? null;
+      title = problem.title ?? title;
+    } catch {
+      // Not JSON.
+    }
+    throw new ApiError(response.status, code, title);
+  }
+  const name = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

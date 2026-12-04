@@ -1,7 +1,11 @@
 import { AppShell, Burger, Button, Group, NavLink, ScrollArea, Text, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
+  IconBrush,
   IconCalendarCog,
+  IconClipboardCheck,
+  IconHistory,
+  IconReportAnalytics,
   IconCalendarEvent,
   IconCalendarSearch,
   IconCar,
@@ -25,7 +29,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, NavLink as RouterLink, useLocation } from 'react-router';
 import { signOut, useSession } from '../auth/auth';
-import { brand } from '../config/brand';
+import { ErrorBoundary } from '../components/errors';
+import { logoOf, useBranding } from '../lib/branding';
 import { changeLanguage, currentLanguage } from '../i18n';
 
 interface Item {
@@ -45,6 +50,7 @@ export function LanguageToggle() {
 
 export function AdminLayout() {
   const { t, i18n } = useTranslation();
+  const branding = useBranding();
   const [opened, { toggle, close }] = useDisclosure();
   const session = useSession();
   const location = useLocation();
@@ -61,6 +67,15 @@ export function AdminLayout() {
         { to: '/availability', label: t('nav.availability'), icon: <IconCalendarSearch size={18} /> },
         { to: '/scheduling', label: t('nav.scheduling'), icon: <IconCalendarCog size={18} /> },
         { to: '/service-areas', label: t('nav.coverage'), icon: <IconMap2 size={18} /> },
+      ],
+    },
+    {
+      title: t('navAdmin.title'),
+      items: [
+        { to: '/attendance', label: t('navAdmin.attendance'), icon: <IconClipboardCheck size={18} /> },
+        { to: '/reports', label: t('navAdmin.reports'), icon: <IconReportAnalytics size={18} /> },
+        { to: '/audit', label: t('navAdmin.audit'), icon: <IconHistory size={18} /> },
+        { to: '/branding', label: t('navAdmin.branding'), icon: <IconBrush size={18} /> },
       ],
     },
     {
@@ -98,8 +113,9 @@ export function AdminLayout() {
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
           <Group gap="sm">
-            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" />
-            <Title order={4}>{brand.name[i18n.language === 'ar' ? 'ar' : 'en']}</Title>
+            <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t('app.menu')} />
+            <img src={logoOf(branding)} alt="" height={32} width={32} style={{ objectFit: 'contain' }} />
+            <Title order={4}>{branding.appName[i18n.language === 'ar' ? 'ar' : 'en']}</Title>
             <Text c="dimmed" size="sm">
               {t('app.admin')}
             </Text>
@@ -116,7 +132,7 @@ export function AdminLayout() {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="xs">
+      <AppShell.Navbar p="xs" aria-label={t('app.menu')}>
         <ScrollArea>
           {sections.map((section) => (
             <div key={section.title}>
@@ -140,7 +156,9 @@ export function AdminLayout() {
       </AppShell.Navbar>
 
       <AppShell.Main>
-        <Outlet />
+        <ErrorBoundary key={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </AppShell.Main>
     </AppShell>
   );

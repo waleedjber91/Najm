@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
+import 'branding.dart';
 import 'models.dart';
 import 'token_store.dart';
 
@@ -305,6 +306,10 @@ class ApiClient {
     if (json) 'Content-Type': 'application/json',
     if (auth && _session != null) 'Authorization': 'Bearer ${_session!.accessToken}',
   };
+
+  /// Public branding (no sign-in needed).
+  Future<Branding> branding() async =>
+      Branding.fromJson(await _send('GET', '/branding', auth: false) as Map<String, dynamic>);
 
   Future<Object?> _send(
     String method,

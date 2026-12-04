@@ -3,7 +3,8 @@
 Scheduled mobile car-wash platform for Amman, Jordan. The product and architecture baseline is in
 [docs/CAR_WASH_PLATFORM_ARCHITECTURE.md](docs/CAR_WASH_PLATFORM_ARCHITECTURE.md).
 
-> "Najm" is a temporary product name. Branding must stay configurable.
+> "Najm" is a temporary product name. Admins change the name, colour and logo in the admin site
+> (Administration → Branding); the admin site and both apps read it from `GET /api/v1/branding`.
 
 ## Repository layout
 
@@ -11,13 +12,14 @@ Scheduled mobile car-wash platform for Amman, Jordan. The product and architectu
 backend/            ASP.NET Core modular monolith (Najm.sln)
   src/Najm.Api/       HTTP host: startup, Swagger, health checks
   src/Modules/        Business modules: Identity, Customers, Catalog, Coverage, Employees, Scheduling,
-                      Bookings, Payments, Communications (notifications, Contact Us), Promotions (coupons)
+                      Bookings, Payments, Communications (notifications, Contact Us), Promotions (coupons),
+                      Administration (audit log, branding)
   src/BuildingBlocks/ Shared Domain / Application / Infrastructure code
   tests/              Unit and integration tests
 apps/admin/         React admin dashboard (Vite + TypeScript, Arabic/English)
 apps/employee_flutter/  Flutter employee app (jobs, visit steps, photos, cash), Arabic/English
 apps/customer_flutter/  Flutter customer app (booking, visit tracking, receipts, ratings), Arabic/English
-docs/               Architecture blueprint and API notes (docs/api/)
+docs/               Architecture blueprint, API notes (docs/api/) and the MVP acceptance checklist
 infra/local/        Docker Compose for local PostgreSQL
 ```
 
@@ -83,7 +85,9 @@ API docs for app developers: [docs/api/identity.md](docs/api/identity.md) (sign-
 [docs/api/catalog-coverage-customers.md](docs/api/catalog-coverage-customers.md) (catalog, coverage, vehicles, addresses) and
 [docs/api/employees-scheduling.md](docs/api/employees-scheduling.md) (employees, shifts, availability) and
 [docs/api/bookings.md](docs/api/bookings.md) (booking lifecycle, admin bookings and customers) and
-[docs/api/employee-and-payments.md](docs/api/employee-and-payments.md) (employee visits, photos, cash and receipts).
+[docs/api/employee-and-payments.md](docs/api/employee-and-payments.md) (employee visits, photos, cash and receipts) and
+[docs/api/admin-operations.md](docs/api/admin-operations.md) (attendance, reports, CSV exports, audit log, branding,
+customer deactivation).
 
 ### Configuration and secrets
 
@@ -110,7 +114,7 @@ Environment variables use `__` (for example `Identity__Jwt__SigningKey`). Never 
 ### Database migrations
 
 One EF Core context (`NajmDbContext`) is shared by all modules, and each module maps its tables into its own
-PostgreSQL schema (`identity`, `customers`, `catalog`, `coverage`, `bookings`, `payments`, `communications`, `promotions`, …). Migrations live in `src/Najm.Api/Persistence/Migrations`.
+PostgreSQL schema (`identity`, `customers`, `catalog`, `coverage`, `bookings`, `payments`, `communications`, `promotions`, `administration`, …). Migrations live in `src/Najm.Api/Persistence/Migrations`.
 
 ```bash
 cd backend
@@ -130,5 +134,7 @@ Integration tests start a throwaway PostgreSQL container via Testcontainers, so 
 
 Admin dashboard: `npm run lint && npm run build` in `apps/admin`. Employee and customer apps: `flutter analyze && flutter test`
 in `apps/employee_flutter` and `apps/customer_flutter`.
+
+Before a release, go through [docs/ACCEPTANCE_CHECKLIST.md](docs/ACCEPTANCE_CHECKLIST.md).
 
 CI runs on every push/PR that touches each part: `backend.yml`, `admin.yml`, `employee-app.yml` and `customer-app.yml` in `.github/workflows/`.

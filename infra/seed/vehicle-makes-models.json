@@ -1,0 +1,25 @@
+{
+  "description": "Top 20 vehicle makes on Jordan's roads, with each make's 5 most common models (Tesla has 4). Order = sort order in the apps. Compiled from general market knowledge (new sales and used imports, including the large hybrid/EV import market), not from official registration statistics.",
+  "makes": [
+    { "en": "Hyundai", "ar": "هيونداي", "models": [["Elantra", "إلنترا"], ["Accent", "أكسنت"], ["Sonata", "سوناتا"], ["Tucson", "توسان"], ["Ioniq", "أيونيك"]] },
+    { "en": "Kia", "ar": "كيا", "models": [["Picanto", "بيكانتو"], ["Rio", "ريو"], ["Cerato", "سيراتو"], ["Sportage", "سبورتاج"], ["K5", "K5"]] },
+    { "en": "Toyota", "ar": "تويوتا", "models": [["Corolla", "كورولا"], ["Camry", "كامري"], ["Prius", "بريوس"], ["Hilux", "هايلكس"], ["Land Cruiser", "لاند كروزر"]] },
+    { "en": "Mitsubishi", "ar": "ميتسوبيشي", "models": [["Lancer", "لانسر"], ["Attrage", "أتراج"], ["Pajero", "باجيرو"], ["L200", "L200"], ["Outlander", "آوتلاندر"]] },
+    { "en": "Nissan", "ar": "نيسان", "models": [["Sunny", "صني"], ["Sentra", "سنترا"], ["Altima", "ألتيما"], ["X-Trail", "إكس تريل"], ["Patrol", "باترول"]] },
+    { "en": "Mercedes-Benz", "ar": "مرسيدس بنز", "models": [["C-Class", "الفئة C"], ["E-Class", "الفئة E"], ["S-Class", "الفئة S"], ["GLC", "GLC"], ["GLE", "GLE"]] },
+    { "en": "BMW", "ar": "بي إم دبليو", "models": [["3 Series", "الفئة الثالثة"], ["5 Series", "الفئة الخامسة"], ["7 Series", "الفئة السابعة"], ["X5", "X5"], ["i3", "i3"]] },
+    { "en": "Volkswagen", "ar": "فولكس فاجن", "models": [["Golf", "جولف"], ["Passat", "باسات"], ["Jetta", "جيتا"], ["Tiguan", "تيجوان"], ["ID.4", "ID.4"]] },
+    { "en": "Ford", "ar": "فورد", "models": [["Fusion", "فيوجن"], ["Focus", "فوكس"], ["Escape", "إسكيب"], ["Explorer", "إكسبلورر"], ["Ranger", "رينجر"]] },
+    { "en": "Chevrolet", "ar": "شيفروليه", "models": [["Malibu", "ماليبو"], ["Cruze", "كروز"], ["Spark", "سبارك"], ["Bolt", "بولت"], ["Tahoe", "تاهو"]] },
+    { "en": "Honda", "ar": "هوندا", "models": [["Civic", "سيفيك"], ["Accord", "أكورد"], ["City", "سيتي"], ["CR-V", "CR-V"], ["HR-V", "HR-V"]] },
+    { "en": "Lexus", "ar": "لكزس", "models": [["ES", "ES"], ["IS", "IS"], ["RX", "RX"], ["NX", "NX"], ["LX", "LX"]] },
+    { "en": "Mazda", "ar": "مازدا", "models": [["Mazda 2", "مازدا 2"], ["Mazda 3", "مازدا 3"], ["Mazda 6", "مازدا 6"], ["CX-5", "CX-5"], ["CX-30", "CX-30"]] },
+    { "en": "BYD", "ar": "بي واي دي", "models": [["Atto 3", "أتو 3"], ["Seal", "سيل"], ["Han", "هان"], ["Song Plus", "سونغ بلس"], ["Dolphin", "دولفين"]] },
+    { "en": "Tesla", "ar": "تسلا", "models": [["Model 3", "موديل 3"], ["Model Y", "موديل Y"], ["Model S", "موديل S"], ["Model X", "موديل X"]] },
+    { "en": "Geely", "ar": "جيلي", "models": [["Emgrand", "إمجراند"], ["Coolray", "كولراي"], ["Geometry C", "جيومتري C"], ["Monjaro", "مونجارو"], ["Tugella", "توجيلا"]] },
+    { "en": "Changan", "ar": "شانجان", "models": [["Alsvin", "السفن"], ["Eado", "إيدو"], ["CS35 Plus", "CS35 بلس"], ["CS75 Plus", "CS75 بلس"], ["UNI-K", "يوني كي"]] },
+    { "en": "Chery", "ar": "شيري", "models": [["Arrizo 5", "أريزو 5"], ["Tiggo 2", "تيجو 2"], ["Tiggo 4", "تيجو 4"], ["Tiggo 7", "تيجو 7"], ["Tiggo 8", "تيجو 8"]] },
+    { "en": "Jeep", "ar": "جيب", "models": [["Wrangler", "رانجلر"], ["Grand Cherokee", "جراند شيروكي"], ["Cherokee", "شيروكي"], ["Compass", "كومباس"], ["Renegade", "رينيجيد"]] },
+    { "en": "Peugeot", "ar": "بيجو", "models": [["208", "208"], ["301", "301"], ["308", "308"], ["2008", "2008"], ["3008", "3008"]] }
+  ]
+}

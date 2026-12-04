@@ -41,6 +41,10 @@ public sealed class PaymentQueries(NajmDbContext db, BusinessTime time)
         return new CashPage(items, total, page, pageSize, totals);
     }
 
+    /// <summary>Every payment collected between two local dates (confirmed and voided), oldest first, for exports.</summary>
+    public Task<List<CashPayment>> ExportAsync(DateOnly from, DateOnly to, Guid? employeeId, int limit, CancellationToken ct) =>
+        Filter(from, to, employeeId).OrderBy(p => p.CollectedAt).Take(limit).ToListAsync(ct);
+
     /// <summary>Confirmed cash per employee and per local day (for handover and reconciliation).</summary>
     public async Task<CashSummary> SummaryAsync(DateOnly from, DateOnly to, CancellationToken ct)
     {

@@ -72,13 +72,13 @@ class _JobScreenState extends State<JobScreen> {
   Future<void> _setOff() => _step(_s.setOff, () => _api.setOff(widget.jobId));
 
   Future<void> _arrive() => _step(_s.gettingLocation, () async {
-        final fix = await Device.location(_s);
-        final job = await _api.arrive(widget.jobId, fix);
-        if (mounted && job.arrival?.distanceMeters != null) {
-          showMessage(context, _s.arrivalOk(job.arrival!.distanceMeters!.round()));
-        }
-        return job;
-      });
+    final fix = await Device.location(_s);
+    final job = await _api.arrive(widget.jobId, fix);
+    if (mounted && job.arrival?.distanceMeters != null) {
+      showMessage(context, _s.arrivalOk(job.arrival!.distanceMeters!.round()));
+    }
+    return job;
+  });
 
   Future<void> _start() => _step(_s.startService, () => _api.startService(widget.jobId));
 
@@ -91,18 +91,18 @@ class _JobScreenState extends State<JobScreen> {
   }
 
   Future<void> _takePhoto(PhotoKind kind) => _step(_s.uploading, () async {
-        final bytes = await Device.takePhoto(_s);
-        if (bytes == null) return null;
-        final capturedAt = DateTime.now();
-        final fix = await Device.tryLocation(_s);
-        await _api.uploadPhoto(widget.jobId, kind, bytes, capturedAt, fix);
-        return _api.job(widget.jobId);
-      });
+    final bytes = await Device.takePhoto(_s);
+    if (bytes == null) return null;
+    final capturedAt = DateTime.now();
+    final fix = await Device.tryLocation(_s);
+    await _api.uploadPhoto(widget.jobId, kind, bytes, capturedAt, fix);
+    return _api.job(widget.jobId);
+  });
 
   Future<void> _deletePhoto(Photo photo) => _step(_s.deletePhoto, () async {
-        await _api.deletePhoto(widget.jobId, photo.id);
-        return _api.job(widget.jobId);
-      });
+    await _api.deletePhoto(widget.jobId, photo.id);
+    return _api.job(widget.jobId);
+  });
 
   Future<void> _collectCash() async {
     final job = _job!;
@@ -127,7 +127,10 @@ class _JobScreenState extends State<JobScreen> {
       return _api.job(widget.jobId);
     });
     if (receipt != null && mounted) {
-      await showDialog<void>(context: context, builder: (_) => ReceiptDialog(receipt: receipt!));
+      await showDialog<void>(
+        context: context,
+        builder: (_) => ReceiptDialog(receipt: receipt!),
+      );
     }
   }
 
@@ -138,14 +141,22 @@ class _JobScreenState extends State<JobScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(job?.reference ?? ''),
-        actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _busyLabel == null ? _reload : null)],
+        actions: [
+          IconButton(
+            tooltip: S.of(context).refresh,
+            icon: const Icon(Icons.refresh),
+            onPressed: _busyLabel == null ? _reload : null,
+          ),
+        ],
         bottom: _busyLabel == null
             ? null
             : const PreferredSize(preferredSize: Size.fromHeight(4), child: LinearProgressIndicator()),
       ),
       body: job == null
           ? AsyncView<Job>(
-              snapshot: _loadError == null ? const AsyncSnapshot.waiting() : AsyncSnapshot.withError(ConnectionState.done, _loadError!),
+              snapshot: _loadError == null
+                  ? const AsyncSnapshot.waiting()
+                  : AsyncSnapshot.withError(ConnectionState.done, _loadError!),
               onRetry: () {
                 setState(() => _loadError = null);
                 _reload();
@@ -154,52 +165,56 @@ class _JobScreenState extends State<JobScreen> {
             )
           : RefreshIndicator(
               onRefresh: _reload,
-              child: ListView(padding: const EdgeInsets.all(12), children: [
-                _Header(job: job),
-                if (job.needsAttention && !job.status.isFinished) _Banner(text: s.attentionBlocked, color: Colors.red),
-                _NextStep(
-                  job: job,
-                  busy: _busyLabel != null,
-                  onSetOff: _setOff,
-                  onArrive: _arrive,
-                  onStart: _start,
-                  onComplete: _complete,
-                ),
-                if (job.status.index >= JobStatus.arrived.index && job.status != JobStatus.cancelled)
-                  _PhotoSection(
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  _Header(job: job),
+                  if (job.needsAttention && !job.status.isFinished)
+                    _Banner(text: s.attentionBlocked, color: Colors.red),
+                  _NextStep(
                     job: job,
-                    kind: PhotoKind.before,
-                    open: job.status == JobStatus.arrived,
                     busy: _busyLabel != null,
-                    onTake: () => _takePhoto(PhotoKind.before),
-                    onDelete: _deletePhoto,
+                    onSetOff: _setOff,
+                    onArrive: _arrive,
+                    onStart: _start,
+                    onComplete: _complete,
                   ),
-                if (job.status == JobStatus.serviceStarted || job.status == JobStatus.completed)
-                  _PhotoSection(
-                    job: job,
-                    kind: PhotoKind.after,
-                    open: job.status == JobStatus.serviceStarted,
-                    busy: _busyLabel != null,
-                    onTake: () => _takePhoto(PhotoKind.after),
-                    onDelete: _deletePhoto,
-                  ),
-                if (job.status.canCollectCash || job.isPaid)
-                  _CashCard(job: job, busy: _busyLabel != null, onCollect: _collectCash),
-                _CustomerCard(job: job),
-                _LocationCard(job: job),
-                _ServicesCard(job: job),
-                if (job.status == JobStatus.arrived)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: TextButton.icon(
-                      style: TextButton.styleFrom(foregroundColor: Colors.red),
-                      icon: const Icon(Icons.person_off_outlined),
-                      label: Text(s.customerUnavailable),
-                      onPressed: _busyLabel == null ? _customerUnavailable : null,
+                  if (job.status.index >= JobStatus.arrived.index && job.status != JobStatus.cancelled)
+                    _PhotoSection(
+                      job: job,
+                      kind: PhotoKind.before,
+                      open: job.status == JobStatus.arrived,
+                      busy: _busyLabel != null,
+                      onTake: () => _takePhoto(PhotoKind.before),
+                      onDelete: _deletePhoto,
                     ),
-                  ),
-                const SizedBox(height: 24),
-              ]),
+                  if (job.status == JobStatus.serviceStarted || job.status == JobStatus.completed)
+                    _PhotoSection(
+                      job: job,
+                      kind: PhotoKind.after,
+                      open: job.status == JobStatus.serviceStarted,
+                      busy: _busyLabel != null,
+                      onTake: () => _takePhoto(PhotoKind.after),
+                      onDelete: _deletePhoto,
+                    ),
+                  if (job.status.canCollectCash || job.isPaid)
+                    _CashCard(job: job, busy: _busyLabel != null, onCollect: _collectCash),
+                  _CustomerCard(job: job),
+                  _LocationCard(job: job),
+                  _ServicesCard(job: job),
+                  if (job.status == JobStatus.arrived)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                        icon: const Icon(Icons.person_off_outlined),
+                        label: Text(s.customerUnavailable),
+                        onPressed: _busyLabel == null ? _customerUnavailable : null,
+                      ),
+                    ),
+                  const SizedBox(height: 24),
+                ],
+              ),
             ),
     );
   }
@@ -217,15 +232,23 @@ class _Header extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(formatDay(businessTime(job.startsAt), locale), style: text.bodyMedium),
-            Text('${formatTime(job.startsAt, locale)} – ${formatTime(job.endsAt, locale)}', style: text.headlineSmall),
-          ]),
-        ),
-        StatusChip(label: s.status(job.status), color: statusColor(job.status)),
-      ]),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(formatDay(businessTime(job.startsAt), locale), style: text.bodyMedium),
+                Text(
+                  '${formatTime(job.startsAt, locale)} – ${formatTime(job.endsAt, locale)}',
+                  style: text.headlineSmall,
+                ),
+              ],
+            ),
+          ),
+          StatusChip(label: s.status(job.status), color: statusColor(job.status)),
+        ],
+      ),
     );
   }
 }
@@ -238,16 +261,20 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        color: color.withValues(alpha: 0.08),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            Icon(Icons.info_outline, color: color),
-            const SizedBox(width: 8),
-            Expanded(child: Text(text, style: TextStyle(color: color))),
-          ]),
-        ),
-      );
+    color: color.withValues(alpha: 0.08),
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(text, style: TextStyle(color: color)),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The single primary action for the current status.
@@ -277,39 +304,57 @@ class _NextStep extends StatelessWidget {
     final after = job.photosOf(PhotoKind.after).length;
 
     Widget button(String label, IconData icon, VoidCallback? onPressed, {String? hint}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-              icon: Icon(icon),
-              label: Text(label, style: const TextStyle(fontSize: 18)),
-              onPressed: onPressed,
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+            icon: Icon(icon),
+            label: Text(label, style: const TextStyle(fontSize: 18)),
+            onPressed: onPressed,
+          ),
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(hint, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
             ),
-            if (hint != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(hint, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
-              ),
-          ]),
-        );
+        ],
+      ),
+    );
 
     switch (job.status) {
       case JobStatus.confirmed:
         final early = DateTime.now().isBefore(job.canSetOffFrom);
-        return button(s.setOff, Icons.directions_car, blocked ? null : onSetOff,
-            hint: early ? s.setOffFrom(formatTime(job.canSetOffFrom, locale)) : null);
+        return button(
+          s.setOff,
+          Icons.directions_car,
+          blocked ? null : onSetOff,
+          hint: early ? s.setOffFrom(formatTime(job.canSetOffFrom, locale)) : null,
+        );
       case JobStatus.onTheWay:
         return button(s.arrived, Icons.where_to_vote, blocked ? null : onArrive);
       case JobStatus.arrived:
         final ready = before >= job.requirements.minBeforePhotos;
-        return Column(children: [
-          if (job.arrival != null) _ArrivalNote(arrival: job.arrival!),
-          button(s.startService, Icons.play_arrow, blocked || !ready ? null : onStart, hint: ready ? null : s.photosNeeded),
-        ]);
+        return Column(
+          children: [
+            if (job.arrival != null) _ArrivalNote(arrival: job.arrival!),
+            button(
+              s.startService,
+              Icons.play_arrow,
+              blocked || !ready ? null : onStart,
+              hint: ready ? null : s.photosNeeded,
+            ),
+          ],
+        );
       case JobStatus.serviceStarted:
         final ready = after >= job.requirements.minAfterPhotos;
-        return button(s.complete, Icons.check_circle, blocked || !ready ? null : onComplete,
-            hint: ready ? null : s.photosNeeded);
+        return button(
+          s.complete,
+          Icons.check_circle,
+          blocked || !ready ? null : onComplete,
+          hint: ready ? null : s.photosNeeded,
+        );
       case JobStatus.completed:
       case JobStatus.cancelled:
       case JobStatus.customerUnavailable:
@@ -327,11 +372,15 @@ class _ArrivalNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final text = arrival.overridden ? s.arrivalOverridden : s.arrivalOk((arrival.distanceMeters ?? 0).round());
-    return Row(children: [
-      Icon(Icons.verified, color: Colors.green.shade700, size: 18),
-      const SizedBox(width: 6),
-      Expanded(child: Text(text, style: TextStyle(color: Colors.green.shade800))),
-    ]);
+    return Row(
+      children: [
+        Icon(Icons.verified, color: Colors.green.shade700, size: 18),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(text, style: TextStyle(color: Colors.green.shade800)),
+        ),
+      ],
+    );
   }
 }
 
@@ -344,18 +393,23 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
               Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
               ?trailing,
-            ]),
-            const SizedBox(height: 8),
-            child,
-          ]),
-        ),
-      );
+            ],
+          ),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
+    ),
+  );
 }
 
 class _PhotoSection extends StatelessWidget {
@@ -388,49 +442,52 @@ class _PhotoSection extends StatelessWidget {
         label: s.photosCount(photos.length, min),
         color: photos.length >= min ? Colors.green.shade700 : Colors.orange.shade800,
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (photos.isNotEmpty)
-          SizedBox(
-            height: 96,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: photos.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, i) => GestureDetector(
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => _PhotoDialog(
-                    url: api.absolute(photos[i].url),
-                    onDelete: open && !busy
-                        ? () {
-                            Navigator.pop(context);
-                            onDelete(photos[i]);
-                          }
-                        : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (photos.isNotEmpty)
+            SizedBox(
+              height: 96,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: photos.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, i) => GestureDetector(
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => _PhotoDialog(
+                      url: api.absolute(photos[i].url),
+                      onDelete: open && !busy
+                          ? () {
+                              Navigator.pop(context);
+                              onDelete(photos[i]);
+                            }
+                          : null,
+                    ),
                   ),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
-                    api.absolute(photos[i].url),
-                    width: 96,
-                    height: 96,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox(width: 96, child: Icon(Icons.broken_image)),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      api.absolute(photos[i].url),
+                      width: 96,
+                      height: 96,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox(width: 96, child: Icon(Icons.broken_image)),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        if (open) ...[
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            icon: const Icon(Icons.photo_camera),
-            label: Text(s.takePhoto),
-            onPressed: busy || full ? null : onTake,
-          ),
+          if (open) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.photo_camera),
+              label: Text(s.takePhoto),
+              onPressed: busy || full ? null : onTake,
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -446,19 +503,25 @@ class _PhotoDialog extends StatelessWidget {
     final s = S.of(context);
     return Dialog(
       clipBehavior: Clip.antiAlias,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        InteractiveViewer(child: Image.network(url, fit: BoxFit.contain)),
-        OverflowBar(alignment: MainAxisAlignment.end, children: [
-          if (onDelete != null)
-            TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
-              icon: const Icon(Icons.delete_outline),
-              label: Text(s.deletePhoto),
-              onPressed: onDelete,
-            ),
-          TextButton(onPressed: () => Navigator.pop(context), child: Text(s.done)),
-        ]),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InteractiveViewer(child: Image.network(url, fit: BoxFit.contain)),
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            children: [
+              if (onDelete != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: Colors.red),
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(s.deletePhoto),
+                  onPressed: onDelete,
+                ),
+              TextButton(onPressed: () => Navigator.pop(context), child: Text(s.done)),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -479,25 +542,30 @@ class _CashCard extends StatelessWidget {
         label: job.isPaid ? s.paid : s.unpaid,
         color: job.isPaid ? Colors.green.shade700 : Colors.grey,
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(s.amountDue(formatMoney(job.totalPrice)), style: Theme.of(context).textTheme.titleLarge),
-        if (!job.isPaid) ...[
-          const SizedBox(height: 8),
-          FilledButton.tonalIcon(
-            icon: const Icon(Icons.payments_outlined),
-            label: Text(s.collectCash),
-            onPressed: busy ? null : onCollect,
-          ),
-        ] else
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Row(children: [
-              Icon(Icons.check_circle, color: Colors.green.shade700, size: 18),
-              const SizedBox(width: 6),
-              Text(s.cashPaid),
-            ]),
-          ),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s.amountDue(formatMoney(job.totalPrice)), style: Theme.of(context).textTheme.titleLarge),
+          if (!job.isPaid) ...[
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.payments_outlined),
+              label: Text(s.collectCash),
+              onPressed: busy ? null : onCollect,
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle, color: Colors.green.shade700, size: 18),
+                  const SizedBox(width: 6),
+                  Text(s.cashPaid),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -515,21 +583,31 @@ class _CustomerCard extends StatelessWidget {
       title: s.customer,
       child: mobile == null && job.customerName == null
           ? Text(s.contactLater, style: Theme.of(context).textTheme.bodySmall)
-          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (job.customerName != null) Text(job.customerName!, style: Theme.of(context).textTheme.bodyLarge),
-              if (mobile != null) ...[
-                Text(mobile, textDirection: TextDirection.ltr),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, children: [
-                  OutlinedButton.icon(icon: const Icon(Icons.call), label: Text(s.call), onPressed: () => Device.call(mobile)),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.chat_outlined),
-                    label: Text(s.whatsapp),
-                    onPressed: () => Device.whatsapp(mobile),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (job.customerName != null) Text(job.customerName!, style: Theme.of(context).textTheme.bodyLarge),
+                if (mobile != null) ...[
+                  Text(mobile, textDirection: TextDirection.ltr),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.call),
+                        label: Text(s.call),
+                        onPressed: () => Device.call(mobile),
+                      ),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.chat_outlined),
+                        label: Text(s.whatsapp),
+                        onPressed: () => Device.whatsapp(mobile),
+                      ),
+                    ],
                   ),
-                ]),
+                ],
               ],
-            ]),
+            ),
     );
   }
 }
@@ -550,10 +628,13 @@ class _LocationCard extends StatelessWidget {
         label: Text(s.navigate),
         onPressed: () => Device.navigateTo(location.latitude, location.longitude),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(location.serviceArea, style: Theme.of(context).textTheme.bodyLarge),
-        for (final part in location.details.entries) _Detail(label: s.addressPart(part.key), value: part.value),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(location.serviceArea, style: Theme.of(context).textTheme.bodyLarge),
+          for (final part in location.details.entries) _Detail(label: s.addressPart(part.key), value: part.value),
+        ],
+      ),
     );
   }
 }
@@ -569,23 +650,30 @@ class _ServicesCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return _Section(
       title: s.vehicle,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(job.vehicleTitle, style: text.bodyLarge),
-        Text(job.plateNumber, style: text.bodyMedium?.copyWith(fontFamily: 'monospace')),
-        const Divider(height: 20),
-        Text(s.services, style: text.titleSmall),
-        for (final line in job.lines)
-          Row(children: [Expanded(child: Text(line.name)), Text(formatMoney(line.price))]),
-        const SizedBox(height: 4),
-        Row(children: [
-          Expanded(child: Text(s.total, style: text.titleSmall)),
-          Text('${formatMoney(job.totalPrice)} ${s.jod}', style: text.titleSmall),
-        ]),
-        if (job.notes != null) ...[
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(job.vehicleTitle, style: text.bodyLarge),
+          Text(job.plateNumber, style: text.bodyMedium?.copyWith(fontFamily: 'monospace')),
           const Divider(height: 20),
-          _Detail(label: s.notes, value: job.notes!),
+          Text(s.services, style: text.titleSmall),
+          for (final line in job.lines)
+            Row(
+              children: [
+                Expanded(child: Text(line.name)),
+                Text(formatMoney(line.price)),
+              ],
+            ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(child: Text(s.total, style: text.titleSmall)),
+              Text('${formatMoney(job.totalPrice)} ${s.jod}', style: text.titleSmall),
+            ],
+          ),
+          if (job.notes != null) ...[const Divider(height: 20), _Detail(label: s.notes, value: job.notes!)],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -598,12 +686,19 @@ class _Detail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text.rich(TextSpan(children: [
-          TextSpan(text: '$label: ', style: const TextStyle(fontWeight: FontWeight.w600)),
+    padding: const EdgeInsets.only(top: 4),
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
           TextSpan(text: value),
-        ])),
-      );
+        ],
+      ),
+    ),
+  );
 }
 
 class _ReasonDialog extends StatefulWidget {
@@ -660,19 +755,31 @@ class ReceiptDialog extends StatelessWidget {
     return AlertDialog(
       icon: Icon(Icons.receipt_long, color: Colors.green.shade700, size: 40),
       title: Text(s.receipt),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _Detail(label: s.receiptNumber, value: receipt.receiptNumber),
-        _Detail(label: s.reference, value: receipt.bookingReference),
-        Text(formatDateTime(receipt.paidAt, locale), style: text.bodySmall),
-        const Divider(height: 20),
-        for (final line in receipt.lines) Row(children: [Expanded(child: Text(line.name)), Text(formatMoney(line.price))]),
-        const Divider(height: 20),
-        Row(children: [
-          Expanded(child: Text(s.total, style: text.titleMedium)),
-          Text('${formatMoney(receipt.amount)} ${receipt.currency}', style: text.titleMedium),
-        ]),
-        if (receipt.collectedBy != null) _Detail(label: s.collectedBy, value: receipt.collectedBy!),
-      ]),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Detail(label: s.receiptNumber, value: receipt.receiptNumber),
+          _Detail(label: s.reference, value: receipt.bookingReference),
+          Text(formatDateTime(receipt.paidAt, locale), style: text.bodySmall),
+          const Divider(height: 20),
+          for (final line in receipt.lines)
+            Row(
+              children: [
+                Expanded(child: Text(line.name)),
+                Text(formatMoney(line.price)),
+              ],
+            ),
+          const Divider(height: 20),
+          Row(
+            children: [
+              Expanded(child: Text(s.total, style: text.titleMedium)),
+              Text('${formatMoney(receipt.amount)} ${receipt.currency}', style: text.titleMedium),
+            ],
+          ),
+          if (receipt.collectedBy != null) _Detail(label: s.collectedBy, value: receipt.collectedBy!),
+        ],
+      ),
       actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(s.done))],
     );
   }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../app_state.dart';
+import '../widgets/brand_logo.dart';
 import '../format.dart';
 import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
@@ -174,7 +175,16 @@ class _HomeTabState extends State<_HomeTab> {
     final s = S.of(context);
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(s.appName)),
+      appBar: AppBar(
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const BrandLogo(size: 32, decorative: true),
+            const SizedBox(width: 10),
+            Text(AppScope.of(context).appName),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('bookNow'),
         onPressed: widget.onBook,

@@ -76,6 +76,34 @@ public sealed class BookingQueries(NajmDbContext db, IUserDirectory users, Busin
 
     public async Task<Page<Booking>> SearchAsync(AdminBookingFilter filter, CancellationToken ct)
     {
+        var query = await FilterAsync(filter, ct);
+        var pageSize = Math.Clamp(filter.PageSize, 1, 200);
+        var page = Math.Max(1, filter.Page);
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderBy(b => b.StartsAt).ThenBy(b => b.Reference)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .ToListAsync(ct);
+        return new Page<Booking>(items, total, page, pageSize);
+    }
+
+    /// <summary>Every booking matching the filter (paging ignored), for exports; at most <paramref name="limit"/>.</summary>
+    public async Task<List<Booking>> ExportAsync(AdminBookingFilter filter, int limit, CancellationToken ct) =>
+        await (await FilterAsync(filter, ct)).OrderBy(b => b.StartsAt).ThenBy(b => b.Reference).Take(limit).ToListAsync(ct);
+
+    /// <summary>Bookings starting between two local dates (inclusive), for reports.</summary>
+    public Task<List<Booking>> InRangeAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        var start = time.ToUtc(from, TimeOnly.MinValue);
+        var end = time.ToUtc(to.AddDays(1), TimeOnly.MinValue);
+        return db.Set<Booking>().AsNoTracking().Where(b => b.StartsAt >= start && b.StartsAt < end).ToListAsync(ct);
+    }
+
+    public async Task<Dictionary<Guid, ServiceRating>> RatingsAsync(IReadOnlyCollection<Guid> bookingIds, CancellationToken ct) =>
+        await db.Set<ServiceRating>().AsNoTracking().Where(r => bookingIds.Contains(r.BookingId)).ToDictionaryAsync(r => r.BookingId, ct);
+
+    private async Task<IQueryable<Booking>> FilterAsync(AdminBookingFilter filter, CancellationToken ct)
+    {
         var query = db.Set<Booking>().AsNoTracking();
         if (filter.From is { } from)
         {
@@ -124,14 +152,7 @@ public sealed class BookingQueries(NajmDbContext db, IUserDirectory users, Busin
                 || customerIds.Contains(b.CustomerId));
         }
 
-        var pageSize = Math.Clamp(filter.PageSize, 1, 200);
-        var page = Math.Max(1, filter.Page);
-        var total = await query.CountAsync(ct);
-        var items = await query
-            .OrderBy(b => b.StartsAt).ThenBy(b => b.Reference)
-            .Skip((page - 1) * pageSize).Take(pageSize)
-            .ToListAsync(ct);
-        return new Page<Booking>(items, total, page, pageSize);
+        return query;
     }
 
     /// <summary>Counts for one local date, plus all upcoming bookings flagged for attention.</summary>

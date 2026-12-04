@@ -14,6 +14,7 @@ public static class CustomersModule
         builder.Services.AddScoped<CustomerProfileService>();
         builder.Services.AddScoped<AddressService>();
         builder.Services.AddScoped<VehicleService>();
+        builder.Services.AddScoped<CustomerAccountService>();
         builder.Services.AddScoped<Contracts.ICustomerAssets, CustomerAssets>();
         return builder;
     }

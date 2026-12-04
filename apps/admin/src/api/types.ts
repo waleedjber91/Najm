@@ -530,3 +530,104 @@ export interface Quote {
   total: number;
   couponCode: string | null;
 }
+
+// ---- admin operations (phase 7) ----
+
+export type AttendanceStatus = 'Present' | 'Late' | 'Absent' | 'Excused';
+export const attendanceStatuses: AttendanceStatus[] = ['Present', 'Late', 'Absent', 'Excused'];
+
+export interface AttendanceRow {
+  shiftId: Guid;
+  employeeId: Guid;
+  employeeCode: string;
+  employeeName: string;
+  shiftStartsAt: string;
+  shiftEndsAt: string;
+  status: AttendanceStatus | null;
+  actualStart: string | null;
+  actualEnd: string | null;
+  lateMinutes: number | null;
+  notes: string | null;
+  adjustmentReason: string | null;
+  adjustments: number;
+  updatedAt: string | null;
+}
+
+export interface AttendanceCounts {
+  shifts: number;
+  recorded: number;
+  present: number;
+  late: number;
+  absent: number;
+  excused: number;
+}
+
+export interface AttendanceDay {
+  date: string;
+  counts: AttendanceCounts;
+  shifts: AttendanceRow[];
+}
+
+export interface AttendanceHistory {
+  from: string;
+  to: string;
+  counts: AttendanceCounts;
+  shifts: AttendanceRow[];
+}
+
+export interface ReportLine {
+  key: string;
+  name: string;
+  bookings: number;
+  completed: number;
+  cancelled: number;
+  customerUnavailable: number;
+  open: number;
+  revenue: number;
+  discounts: number;
+  collected: number;
+  ratings: number;
+  averageRating: number | null;
+  averageTicket: number;
+  completionRate: number;
+}
+
+export interface OperationsReport {
+  from: string;
+  to: string;
+  totals: ReportLine;
+  byDay: ReportLine[];
+  byEmployee: ReportLine[];
+  byArea: ReportLine[];
+  byPackage: ReportLine[];
+}
+
+export interface AuditEvent {
+  id: Guid;
+  occurredAt: string;
+  actorId: Guid | null;
+  actorMobile: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  method: string;
+  path: string;
+  statusCode: number;
+  reason: string | null;
+  details: string | null;
+}
+
+export interface AuditPage {
+  items: AuditEvent[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface Branding {
+  appName: { en: string; ar: string };
+  primaryColor: string;
+  logoUrl: string | null;
+  defaultLanguage: 'ar' | 'en';
+  updatedAt: string | null;
+}

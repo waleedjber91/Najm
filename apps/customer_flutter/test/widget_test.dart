@@ -139,4 +139,38 @@ void main() {
     await tester.scrollUntilVisible(find.byKey(const Key('cancel')), 300);
     expect(find.byKey(const Key('cancel')), findsOneWidget);
   });
+
+  testWidgets('uses the branding set by an admin and its default language', (tester) async {
+    final state = AppState(
+      ApiClient(
+        baseUrl: 'http://api',
+        tokens: MemoryTokenStore(),
+        httpClient: MockClient((r) async {
+          if (r.url.path == '/api/v1/branding') {
+            return http.Response(
+              jsonEncode({
+                'appName': {'en': 'Shine', 'ar': 'لمعة'},
+                'primaryColor': '#12AB34',
+                'logoUrl': null,
+                'defaultLanguage': 'en',
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response('{}', 404);
+        }),
+      ),
+    );
+    await state.load(readPreferences: false);
+    await tester.pumpWidget(NajmCustomerApp(state: state));
+    await tester.pumpAndSettle();
+
+    expect(state.locale.languageCode, 'en');
+    expect(state.appName, 'Shine');
+    expect(state.branding.primaryColor, const Color(0xFF12AB34));
+    expect(find.text('Shine'), findsOneWidget); // the logo is decorative next to the name
+    await state.setLanguage('ar');
+    expect(state.appName, 'لمعة');
+  });
 }

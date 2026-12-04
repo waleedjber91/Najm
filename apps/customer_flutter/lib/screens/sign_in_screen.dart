@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../l10n/strings.dart';
+import '../widgets/brand_logo.dart';
 import '../widgets/feedback.dart';
 import '../widgets/language_switch.dart';
 
@@ -70,9 +71,16 @@ class _SignInScreenState extends State<SignInScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.local_car_wash, size: 64, color: Theme.of(context).colorScheme.primary),
+                  const BrandLogo(size: 64, decorative: true),
                   const SizedBox(height: 12),
-                  Text(s.appName, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      AppScope.of(context).appName,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineMedium,
+                    ),
+                  ),
                   Text(s.tagline, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
                   const SizedBox(height: 8),
                   Text(s.signInTitle, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),

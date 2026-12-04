@@ -31,7 +31,7 @@ For a production build served from a different origin than the API, set `VITE_AP
 src/
   api/          fetch client (tokens, refresh, Accept-Language, errors) and API types
   auth/         sign-in / sign-out, session hook
-  config/       branding, time zone, map defaults: the only place the product name appears
+  config/       fallback name, time zone, map defaults (the real branding comes from the API: lib/branding.ts)
   i18n/         en.ts / ar.ts translation tables
   layout/       app shell and navigation
   components/   shared UI: tables, prices editor, maps

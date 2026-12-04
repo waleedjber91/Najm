@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../l10n/strings.dart';
+import '../widgets/brand_logo.dart';
 import '../widgets/feedback.dart';
 import '../widgets/language_switch.dart';
 
@@ -38,15 +39,15 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<void> _send() => _run(() async {
-        await AppScope.of(context).api.requestOtp(_mobile.text.trim());
-        setState(() => _codeSent = true);
-      });
+    await AppScope.of(context).api.requestOtp(_mobile.text.trim());
+    setState(() => _codeSent = true);
+  });
 
   Future<void> _verify() => _run(() async {
-        final state = AppScope.of(context);
-        await state.api.verifyOtp(_mobile.text.trim(), _code.text.trim());
-        state.signedInNow();
-      });
+    final state = AppScope.of(context);
+    await state.api.verifyOtp(_mobile.text.trim(), _code.text.trim());
+    state.signedInNow();
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -59,44 +60,47 @@ class _SignInScreenState extends State<SignInScreen> {
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Icon(Icons.local_car_wash, size: 64, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 12),
-                Text(s.signInTitle, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
-                const SizedBox(height: 32),
-                TextField(
-                  key: const Key('mobile'),
-                  controller: _mobile,
-                  enabled: !_codeSent && !_busy,
-                  keyboardType: TextInputType.phone,
-                  textDirection: TextDirection.ltr,
-                  decoration: InputDecoration(labelText: s.mobile, hintText: s.mobileHint),
-                  onSubmitted: (_) => _send(),
-                ),
-                const SizedBox(height: 16),
-                if (!_codeSent)
-                  FilledButton(onPressed: _busy ? null : _send, child: Text(s.sendCode))
-                else ...[
-                  Text(s.codeSentTo(_mobile.text.trim())),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const BrandLogo(size: 64),
                   const SizedBox(height: 12),
+                  Text(s.signInTitle, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+                  const SizedBox(height: 32),
                   TextField(
-                    key: const Key('code'),
-                    controller: _code,
-                    autofocus: true,
-                    keyboardType: TextInputType.number,
+                    key: const Key('mobile'),
+                    controller: _mobile,
+                    enabled: !_codeSent && !_busy,
+                    keyboardType: TextInputType.phone,
                     textDirection: TextDirection.ltr,
-                    maxLength: 6,
-                    decoration: InputDecoration(labelText: s.code),
-                    onSubmitted: (_) => _verify(),
+                    decoration: InputDecoration(labelText: s.mobile, hintText: s.mobileHint),
+                    onSubmitted: (_) => _send(),
                   ),
-                  FilledButton(onPressed: _busy ? null : _verify, child: Text(s.verify)),
-                  TextButton(
-                    onPressed: _busy ? null : () => setState(() => _codeSent = false),
-                    child: Text(s.changeNumber),
-                  ),
+                  const SizedBox(height: 16),
+                  if (!_codeSent)
+                    FilledButton(onPressed: _busy ? null : _send, child: Text(s.sendCode))
+                  else ...[
+                    Text(s.codeSentTo(_mobile.text.trim())),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const Key('code'),
+                      controller: _code,
+                      autofocus: true,
+                      keyboardType: TextInputType.number,
+                      textDirection: TextDirection.ltr,
+                      maxLength: 6,
+                      decoration: InputDecoration(labelText: s.code),
+                      onSubmitted: (_) => _verify(),
+                    ),
+                    FilledButton(onPressed: _busy ? null : _verify, child: Text(s.verify)),
+                    TextButton(
+                      onPressed: _busy ? null : () => setState(() => _codeSent = false),
+                      child: Text(s.changeNumber),
+                    ),
+                  ],
+                  if (_busy) const Padding(padding: EdgeInsets.only(top: 16), child: LinearProgressIndicator()),
                 ],
-                if (_busy) const Padding(padding: EdgeInsets.only(top: 16), child: LinearProgressIndicator()),
-              ]),
+              ),
             ),
           ),
         ),

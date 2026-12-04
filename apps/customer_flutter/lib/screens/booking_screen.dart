@@ -550,6 +550,7 @@ class _RatingSheetState extends State<RatingSheet> {
               for (var i = 1; i <= 5; i++)
                 IconButton(
                   key: Key('star-$i'),
+                  tooltip: S.of(context).stars(i),
                   iconSize: 40,
                   onPressed: () => setState(() {
                     _score = i;

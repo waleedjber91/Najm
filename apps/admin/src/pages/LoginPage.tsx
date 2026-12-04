@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router';
 import { requestCode, signOut, useSession, verifyCode } from '../auth/auth';
-import { brand } from '../config/brand';
+import { logoOf, useAppName, useBranding } from '../lib/branding';
 import { LanguageToggle } from '../layout/AdminLayout';
 
 export function LoginPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const appName = useAppName();
+  const logo = logoOf(useBranding());
   const session = useSession();
   const [mobile, setMobile] = useState('');
   const [code, setCode] = useState('');
@@ -52,7 +54,10 @@ export function LoginPage() {
       <Paper withBorder shadow="sm" p="xl" w={400} maw="100%">
         <Stack>
           <Group justify="space-between">
-            <Title order={3}>{brand.name[i18n.language === 'ar' ? 'ar' : 'en']}</Title>
+            <Group gap="sm">
+              <img src={logo} alt="" height={48} width={48} style={{ objectFit: 'contain' }} />
+              <Title order={3}>{appName}</Title>
+            </Group>
             <LanguageToggle />
           </Group>
           <Text c="dimmed">{t('login.title')}</Text>

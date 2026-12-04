@@ -9,6 +9,8 @@ using Najm.Modules.Identity.Contracts;
 
 namespace Najm.Modules.Customers.Api;
 
+public sealed record CustomerStatusBody(string? Reason);
+
 public sealed record CustomerSummaryResponse(Guid Id, string Mobile, string? FullName, bool IsActive, DateTimeOffset CreatedAt);
 
 public sealed record CustomerDetailResponse(
@@ -21,7 +23,7 @@ public sealed record CustomerDetailResponse(
     IReadOnlyList<VehicleResponse> Vehicles,
     IReadOnlyList<AddressResponse> Addresses);
 
-/// <summary>Read-only customer lookup for support and for booking on a customer's behalf.</summary>
+/// <summary>Customer lookup for support and for booking on a customer's behalf, and blocking sign-in.</summary>
 [Route("api/v1/admin/customers")]
 [Authorize(Policy = Policies.Admin)]
 [Tags("Admin: Customers")]
@@ -29,7 +31,8 @@ public sealed class AdminCustomersController(
     IUserDirectory users,
     ICustomerAssets customers,
     VehicleService vehicles,
-    AddressService addresses) : ApiControllerBase
+    AddressService addresses,
+    CustomerAccountService accounts) : ApiControllerBase
 {
     private const int Limit = 50;
 
@@ -84,5 +87,29 @@ public sealed class AdminCustomersController(
             user.CreatedAt,
             (await vehicles.ListAsync(id, ct)).Select(MyVehiclesController.ToResponse).ToList(),
             (await addresses.ListAsync(id, ct)).Select(MyAddressesController.ToResponse).ToList()));
+    }
+
+    /// <summary>
+    /// Blocks the customer from signing in or refreshing a session (reason required; audited). Their open bookings
+    /// are not changed: cancel them separately if needed.
+    /// </summary>
+    [HttpPost("{id:guid}/deactivate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Deactivate(Guid id, CustomerStatusBody body, CancellationToken ct)
+    {
+        var result = await accounts.SetActiveAsync(id, false, body.Reason, ct);
+        return result.IsSuccess ? NoContent() : Failure(result.Error);
+    }
+
+    /// <summary>Lets a deactivated customer sign in again.</summary>
+    [HttpPost("{id:guid}/activate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Activate(Guid id, CustomerStatusBody? body, CancellationToken ct)
+    {
+        var result = await accounts.SetActiveAsync(id, true, body?.Reason, ct);
+        return result.IsSuccess ? NoContent() : Failure(result.Error);
     }
 }

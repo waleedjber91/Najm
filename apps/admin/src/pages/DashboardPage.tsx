@@ -1,12 +1,13 @@
-import { Card, Group, List, SimpleGrid, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconAlertTriangle, IconCalendarEvent, IconCash, IconCircleCheck, IconCircleDashed, IconUsers } from '@tabler/icons-react';
+import { Anchor, Card, Group, List, SimpleGrid, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { IconAlertTriangle, IconCalendarEvent, IconCash, IconCircleCheck, IconCircleDashed, IconClipboardCheck, IconUsers } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { api } from '../api/client';
-import type { BookingSummary, CashSummary, Employee, Lookup, Package, ServiceArea } from '../api/types';
-import { businessToday, formatMoney } from '../lib/format';
+import { api, query } from '../api/client';
+import type { AdminBookingPage, AttendanceDay, BookingSummary, CashSummary, Employee, Lookup, Package, ServiceArea } from '../api/types';
+import { AttentionBadge } from '../components/bookings';
+import { businessToday, formatDateTime, formatMoney } from '../lib/format';
 
 function Stat({ label, value, icon, to, color }: { label: string; value: ReactNode; icon: ReactNode; to?: string; color?: string }) {
   const body = (
@@ -93,7 +94,9 @@ export function DashboardPage() {
         />
       </SimpleGrid>
 
-      <Card withBorder maw={640}>
+      <SimpleGrid cols={{ base: 1, lg: 2 }}>
+      <NeedsAttention today={today} />
+      <Card withBorder>
         <Title order={4} mb="sm">
           {t('dashboard.setup')}
         </Title>
@@ -114,6 +117,62 @@ export function DashboardPage() {
           ))}
         </List>
       </Card>
+      </SimpleGrid>
     </>
+  );
+}
+
+/** Upcoming bookings flagged for an admin, and today's finished shifts still without attendance. */
+function NeedsAttention({ today }: { today: string }) {
+  const { t } = useTranslation();
+  const url = `/admin/bookings${query({ from: today, needsAttention: 'true', pageSize: 8 })}`;
+  const bookings = useQuery({ queryKey: ['/admin/bookings', url], queryFn: () => api.get<AdminBookingPage>(url), refetchInterval: 60_000 });
+  const attendance = useQuery({
+    queryKey: ['/admin/attendance', today],
+    queryFn: () => api.get<AttendanceDay>(`/admin/attendance?date=${today}`),
+    refetchInterval: 5 * 60_000,
+  });
+  // Shifts that had ended when the sheet was loaded (refreshed every few minutes).
+  const loadedAt = attendance.dataUpdatedAt;
+  const missing = (attendance.data?.shifts ?? []).filter((s) => !s.status && new Date(s.shiftEndsAt).getTime() < loadedAt).length;
+  const items = bookings.data?.items ?? [];
+
+  return (
+    <Card withBorder>
+      <Group justify="space-between" mb="sm">
+        <Title order={4}>{t('attention.title')}</Title>
+        {(bookings.data?.total ?? 0) > items.length && (
+          <Anchor component={Link} to="/bookings?needsAttention=true" size="sm">
+            {t('attention.viewAll')}
+          </Anchor>
+        )}
+      </Group>
+      <Stack gap="xs">
+        {items.map((b) => (
+          <Group key={b.id} justify="space-between" wrap="nowrap">
+            <div>
+              <Anchor component={Link} to={`/bookings/${b.id}`} ff="monospace" size="sm">
+                {b.reference}
+              </Anchor>
+              <Text size="xs" c="dimmed">
+                {formatDateTime(b.startsAt)} · {b.serviceArea}
+              </Text>
+            </div>
+            <AttentionBadge reason={b.attentionReason} />
+          </Group>
+        ))}
+        {missing > 0 && (
+          <Group gap="xs">
+            <ThemeIcon size={24} variant="light" color="orange">
+              <IconClipboardCheck size={16} />
+            </ThemeIcon>
+            <Anchor component={Link} to="/attendance" size="sm">
+              {t('attention.attendanceMissing', { count: missing })}
+            </Anchor>
+          </Group>
+        )}
+        {bookings.isSuccess && items.length === 0 && missing === 0 && <Text c="dimmed">{t('attention.empty')}</Text>}
+      </Stack>
+    </Card>
   );
 }

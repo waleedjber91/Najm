@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -14,14 +16,16 @@ void main() {
 
   testWidgets('starts in Arabic, right to left, on the sign-in screen', (tester) async {
     final requests = <String>[];
-    final state = AppState(ApiClient(
-      baseUrl: 'http://api',
-      tokens: MemoryTokenStore(),
-      httpClient: MockClient((r) async {
-        requests.add(r.url.path);
-        return http.Response('{"expiresInSeconds":300,"resendAfterSeconds":60}', 202);
-      }),
-    ));
+    final state = AppState(
+      ApiClient(
+        baseUrl: 'http://api',
+        tokens: MemoryTokenStore(),
+        httpClient: MockClient((r) async {
+          requests.add(r.url.path);
+          return http.Response('{"expiresInSeconds":300,"resendAfterSeconds":60}', 202);
+        }),
+      ),
+    );
     await state.load(readPreferences: false);
     await tester.pumpWidget(NajmEmployeeApp(state: state));
     await tester.pumpAndSettle();
@@ -32,7 +36,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('mobile')), '0795550001');
     await tester.tap(find.text('إرسال الرمز'));
     await tester.pumpAndSettle();
-    expect(requests, ['/api/v1/auth/otp/request']);
+    expect(requests, ['/api/v1/branding', '/api/v1/auth/otp/request']); // branding is read at start-up
     expect(find.byKey(const Key('code')), findsOneWidget);
   });
 
@@ -40,28 +44,34 @@ void main() {
     var unread = 1;
     final posts = <String>[];
     final tokens = MemoryTokenStore()..session = Session(accessToken: 'a', refreshToken: 'r', mobile: '0795550001');
-    final state = AppState(ApiClient(
-      baseUrl: 'http://api',
-      tokens: tokens,
-      httpClient: MockClient((r) async {
-        final path = r.url.path;
-        if (r.method == 'POST') {
-          posts.add(path);
-          unread = 0;
-          return http.Response('', 204);
-        }
-        return switch (path) {
-          '/api/v1/me/notifications' => http.Response(
+    final state = AppState(
+      ApiClient(
+        baseUrl: 'http://api',
+        tokens: tokens,
+        httpClient: MockClient((r) async {
+          final path = r.url.path;
+          if (r.method == 'POST') {
+            posts.add(path);
+            unread = 0;
+            return http.Response('', 204);
+          }
+          return switch (path) {
+            '/api/v1/me/notifications' => http.Response(
               '{"items":[{"id":"n1","event":"job.assigned","title":"مهمة جديدة","body":"K7M2Q9XA","bookingId":null,'
               '"createdAt":"2026-12-04T09:00:00Z","readAt":${unread == 0 ? '"2026-12-04T09:01:00Z"' : 'null'}}],'
               '"total":1,"unread":$unread,"page":1,"pageSize":50}',
               200,
-              headers: {'content-type': 'application/json; charset=utf-8'}),
-          '/api/v1/employee/me' => http.Response('{"id":"e1","code":"W-1","fullName":"Ali","mobile":"+962795550001"}', 200),
-          _ => http.Response('[]', 200),
-        };
-      }),
-    ));
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            ),
+            '/api/v1/employee/me' => http.Response(
+              '{"id":"e1","code":"W-1","fullName":"Ali","mobile":"+962795550001"}',
+              200,
+            ),
+            _ => http.Response('[]', 200),
+          };
+        }),
+      ),
+    );
     await state.load(readPreferences: false);
     await tester.pumpWidget(NajmEmployeeApp(state: state));
     await tester.pumpAndSettle();
@@ -76,5 +86,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(posts, ['/api/v1/me/notifications/read-all']);
     expect(find.text('1'), findsNothing);
+  });
+
+  testWidgets('uses the branding set by an admin and its default language', (tester) async {
+    final state = AppState(
+      ApiClient(
+        baseUrl: 'http://api',
+        tokens: MemoryTokenStore(),
+        httpClient: MockClient((r) async {
+          if (r.url.path == '/api/v1/branding') {
+            return http.Response(
+              jsonEncode({
+                'appName': {'en': 'Shine', 'ar': 'لمعة'},
+                'primaryColor': '#12AB34',
+                'logoUrl': null,
+                'defaultLanguage': 'en',
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            );
+          }
+          return http.Response('{}', 404);
+        }),
+      ),
+    );
+    await state.load(readPreferences: false);
+    await tester.pumpWidget(NajmEmployeeApp(state: state));
+    await tester.pumpAndSettle();
+
+    expect(state.locale.languageCode, 'en');
+    expect(state.appName, 'Shine');
+    expect(state.branding.primaryColor, const Color(0xFF12AB34));
+    expect(find.bySemanticsLabel('Shine'), findsOneWidget);
+    await state.setLanguage('ar');
+    expect(state.appName, 'لمعة');
   });
 }

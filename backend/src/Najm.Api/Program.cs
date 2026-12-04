@@ -13,6 +13,7 @@ using Najm.Modules.Coverage;
 using Najm.Modules.Customers;
 using Najm.Modules.Employees;
 using Najm.Modules.Identity;
+using Najm.Modules.Administration;
 using Najm.Modules.Bookings;
 using Najm.Modules.Payments;
 using Najm.Modules.Promotions;
@@ -37,6 +38,7 @@ builder.AddBookingsModule();
 builder.AddPaymentsModule();
 builder.AddCommunicationsModule();
 builder.AddPromotionsModule();
+builder.AddAdministrationModule();
 
 builder.Services
     .AddControllers()
@@ -50,6 +52,7 @@ builder.Services
     .AddApplicationPart(typeof(PaymentsModule).Assembly)
     .AddApplicationPart(typeof(CommunicationsModule).Assembly)
     .AddApplicationPart(typeof(PromotionsModule).Assembly)
+    .AddApplicationPart(typeof(AdministrationModule).Assembly)
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddProblemDetails();

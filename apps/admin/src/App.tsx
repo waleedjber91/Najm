@@ -3,13 +3,18 @@ import { DatesProvider } from '@mantine/dates';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, RouterProvider, createBrowserRouter } from 'react-router';
 import { ApiError } from './api/client';
 import { useSession } from './auth/auth';
-import { brand } from './config/brand';
+import { ErrorBoundary, NotFoundPage } from './components/errors';
 import { AdminLayout } from './layout/AdminLayout';
+import { shadesOf, useBranding } from './lib/branding';
+import { AttendancePage } from './pages/AttendancePage';
+import { AuditLogPage } from './pages/AuditLogPage';
+import { BrandingPage } from './pages/BrandingPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { AvailabilityPage } from './pages/AvailabilityPage';
 import { BookingDetailPage } from './pages/BookingDetailPage';
 import { BookingsPage } from './pages/BookingsPage';
@@ -31,13 +36,8 @@ import { SchedulingPage } from './pages/SchedulingPage';
 import { ServiceAreasPage } from './pages/ServiceAreasPage';
 import { VehicleModelsPage } from './pages/VehicleModelsPage';
 
-const theme = createTheme({
-  primaryColor: brand.primaryColor,
-  colors: brand.colors,
-  fontFamily:
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", "Geeza Pro", "Noto Sans Arabic", Tahoma, Roboto, sans-serif',
-  defaultRadius: 'md',
-});
+const fontFamily =
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", "Geeza Pro", "Noto Sans Arabic", Tahoma, Roboto, sans-serif';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -78,6 +78,10 @@ const router = createBrowserRouter([
       { path: 'coupons', element: <CouponsPage /> },
       { path: 'ratings', element: <RatingsPage /> },
       { path: 'contact', element: <ContactPage /> },
+      { path: 'attendance', element: <AttendancePage /> },
+      { path: 'reports', element: <ReportsPage /> },
+      { path: 'audit', element: <AuditLogPage /> },
+      { path: 'branding', element: <BrandingPage /> },
       { path: 'catalog/packages', element: <PackagesPage /> },
       { path: 'catalog/extras', element: <ExtrasPage /> },
       {
@@ -92,7 +96,7 @@ const router = createBrowserRouter([
       { path: 'vehicles/models', element: <VehicleModelsPage /> },
       { path: 'vehicles/colors', element: <LookupPage key="colors" endpoint="/admin/vehicle-colors" titleKey="nav.colors" /> },
       { path: 'service-areas', element: <ServiceAreasPage /> },
-      { path: '*', element: <Navigate to="/" replace /> },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]);
@@ -104,27 +108,43 @@ function DirectionSync({ dir }: { dir: 'rtl' | 'ltr' }) {
   return null;
 }
 
+/** Applies the server's branding (name in the tab title, main colour) to the whole site. */
+function ThemedApp({ dir }: { dir: 'rtl' | 'ltr' }) {
+  const { i18n } = useTranslation();
+  const branding = useBranding();
+  const theme = useMemo(
+    () => createTheme({ primaryColor: 'brand', colors: { brand: shadesOf(branding.primaryColor) }, fontFamily, defaultRadius: 'md' }),
+    [branding.primaryColor],
+  );
+
+  useEffect(() => {
+    document.title = `${branding.appName[i18n.language === 'ar' ? 'ar' : 'en']} · ${i18n.t('app.admin')}`;
+  }, [branding.appName, i18n, i18n.language]);
+
+  return (
+    <MantineProvider theme={theme}>
+      <DatesProvider settings={{ locale: i18n.language, firstDayOfWeek: 6 }}>
+        <ModalsProvider>
+          <Notifications position="top-center" />
+          <DirectionSync dir={dir} />
+          <ErrorBoundary>
+            <RouterProvider router={router} />
+          </ErrorBoundary>
+        </ModalsProvider>
+      </DatesProvider>
+    </MantineProvider>
+  );
+}
+
 export default function App() {
   const { i18n } = useTranslation();
   const dir = i18n.language === 'ar' ? 'rtl' : 'ltr';
 
-  useEffect(() => {
-    document.title = `${brand.name[i18n.language === 'ar' ? 'ar' : 'en']} · ${i18n.t('app.admin')}`;
-  }, [i18n, i18n.language]);
-
   return (
     <DirectionProvider initialDirection={dir} detectDirection={false}>
-      <DirectionSync dir={dir} />
-      <MantineProvider theme={theme}>
-        <DatesProvider settings={{ locale: i18n.language, firstDayOfWeek: 6 }}>
-          <QueryClientProvider client={queryClient}>
-            <ModalsProvider>
-              <Notifications position="top-center" />
-              <RouterProvider router={router} />
-            </ModalsProvider>
-          </QueryClientProvider>
-        </DatesProvider>
-      </MantineProvider>
+      <QueryClientProvider client={queryClient}>
+        <ThemedApp dir={dir} />
+      </QueryClientProvider>
     </DirectionProvider>
   );
 }

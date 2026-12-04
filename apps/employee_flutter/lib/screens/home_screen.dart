@@ -30,12 +30,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
-      body: IndexedStack(index: _tab, children: [
-        const JobsTab(),
-        const ShiftsTab(),
-        NotificationsTab(key: _notifications, onUnreadChanged: (n) => setState(() => _unread = n)),
-        const AccountTab(),
-      ]),
+      body: IndexedStack(
+        index: _tab,
+        children: [
+          const JobsTab(),
+          const ShiftsTab(),
+          NotificationsTab(key: _notifications, onUnreadChanged: (n) => setState(() => _unread = n)),
+          const AccountTab(),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: _select,
@@ -58,14 +61,14 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 Color statusColor(JobStatus status) => switch (status) {
-      JobStatus.confirmed => Colors.blue,
-      JobStatus.onTheWay => Colors.indigo,
-      JobStatus.arrived => Colors.teal,
-      JobStatus.serviceStarted => Colors.orange.shade800,
-      JobStatus.completed => Colors.green.shade700,
-      JobStatus.cancelled => Colors.grey,
-      JobStatus.customerUnavailable => Colors.red,
-    };
+  JobStatus.confirmed => Colors.blue,
+  JobStatus.onTheWay => Colors.indigo,
+  JobStatus.arrived => Colors.teal,
+  JobStatus.serviceStarted => Colors.orange.shade800,
+  JobStatus.completed => Colors.green.shade700,
+  JobStatus.cancelled => Colors.grey,
+  JobStatus.customerUnavailable => Colors.red,
+};
 
 /// The jobs of one day; jobs still in progress from earlier days are included.
 class JobsTab extends StatefulWidget {
@@ -112,19 +115,30 @@ class _JobsTabState extends State<JobsTab> {
         title: Text(s.jobs),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            IconButton(icon: const Icon(Icons.chevron_left), onPressed: () => _move(-1)),
-            TextButton(
-              onPressed: isToday
-                  ? null
-                  : () {
-                      _day = _today();
-                      _refresh();
-                    },
-              child: Text(isToday ? '${s.today} · ${formatDay(_day, locale)}' : formatDay(_day, locale)),
-            ),
-            IconButton(icon: const Icon(Icons.chevron_right), onPressed: () => _move(1)),
-          ]),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                tooltip: S.of(context).previousDay,
+                icon: const Icon(Icons.chevron_left),
+                onPressed: () => _move(-1),
+              ),
+              TextButton(
+                onPressed: isToday
+                    ? null
+                    : () {
+                        _day = _today();
+                        _refresh();
+                      },
+                child: Text(isToday ? '${s.today} · ${formatDay(_day, locale)}' : formatDay(_day, locale)),
+              ),
+              IconButton(
+                tooltip: S.of(context).nextDay,
+                icon: const Icon(Icons.chevron_right),
+                onPressed: () => _move(1),
+              ),
+            ],
+          ),
         ),
       ),
       body: FutureBuilder(
@@ -135,7 +149,14 @@ class _JobsTabState extends State<JobsTab> {
           builder: (jobs) => RefreshIndicator(
             onRefresh: _refresh,
             child: jobs.isEmpty
-                ? ListView(children: [Padding(padding: const EdgeInsets.all(48), child: Center(child: Text(s.noJobs)))])
+                ? ListView(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(48),
+                        child: Center(child: Text(s.noJobs)),
+                      ),
+                    ],
+                  )
                 : ListView.separated(
                     padding: const EdgeInsets.all(12),
                     itemCount: jobs.length,
@@ -143,7 +164,8 @@ class _JobsTabState extends State<JobsTab> {
                     itemBuilder: (context, i) => _JobCard(
                       job: jobs[i],
                       onTap: () async {
-                        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => JobScreen(jobId: jobs[i].id)));
+                        await Navigator.of(context)
+                            .push(MaterialPageRoute(builder: (_) => JobScreen(jobId: jobs[i].id)));
                         if (mounted) _refresh();
                       },
                     ),
@@ -172,30 +194,45 @@ class _JobCard extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Text('${formatTime(job.startsAt, locale)} – ${formatTime(job.endsAt, locale)}', style: text.titleMedium),
-              const Spacer(),
-              StatusChip(label: s.status(job.status), color: statusColor(job.status)),
-            ]),
-            const SizedBox(height: 6),
-            Text('${job.package} · ${job.vehicle}', style: text.bodyLarge),
-            Text(job.plateNumber, style: text.bodyMedium?.copyWith(fontFamily: 'monospace')),
-            const SizedBox(height: 4),
-            Row(children: [
-              const Icon(Icons.place_outlined, size: 16),
-              const SizedBox(width: 4),
-              Expanded(child: Text([job.serviceArea, ?job.address].join(' · '), overflow: TextOverflow.ellipsis)),
-            ]),
-            const SizedBox(height: 6),
-            Row(children: [
-              Text('${formatMoney(job.amountDue)} ${s.jod}', style: text.titleSmall),
-              const SizedBox(width: 8),
-              StatusChip(label: job.isPaid ? s.paid : s.unpaid, color: job.isPaid ? Colors.green.shade700 : Colors.grey),
-              const Spacer(),
-              if (job.needsAttention) StatusChip(label: s.needsAttention, color: Colors.red),
-            ]),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    '${formatTime(job.startsAt, locale)} – ${formatTime(job.endsAt, locale)}',
+                    style: text.titleMedium,
+                  ),
+                  const Spacer(),
+                  StatusChip(label: s.status(job.status), color: statusColor(job.status)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text('${job.package} · ${job.vehicle}', style: text.bodyLarge),
+              Text(job.plateNumber, style: text.bodyMedium?.copyWith(fontFamily: 'monospace')),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const Icon(Icons.place_outlined, size: 16),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text([job.serviceArea, ?job.address].join(' · '), overflow: TextOverflow.ellipsis)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Text('${formatMoney(job.amountDue)} ${s.jod}', style: text.titleSmall),
+                  const SizedBox(width: 8),
+                  StatusChip(
+                    label: job.isPaid ? s.paid : s.unpaid,
+                    color: job.isPaid ? Colors.green.shade700 : Colors.grey,
+                  ),
+                  const Spacer(),
+                  if (job.needsAttention) StatusChip(label: s.needsAttention, color: Colors.red),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -236,16 +273,22 @@ class _ShiftsTabState extends State<ShiftsTab> {
           onRetry: _refresh,
           builder: (shifts) => RefreshIndicator(
             onRefresh: _refresh,
-            child: ListView(children: [
-              if (shifts.isEmpty) Padding(padding: const EdgeInsets.all(48), child: Center(child: Text(s.noShifts))),
-              for (final shift in shifts)
-                ListTile(
-                  leading: const Icon(Icons.event),
-                  title: Text(formatDay(businessTime(shift.startsAt), locale)),
-                  subtitle: shift.notes == null ? null : Text(shift.notes!),
-                  trailing: Text('${formatTime(shift.startsAt, locale)} – ${formatTime(shift.endsAt, locale)}'),
-                ),
-            ]),
+            child: ListView(
+              children: [
+                if (shifts.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(48),
+                    child: Center(child: Text(s.noShifts)),
+                  ),
+                for (final shift in shifts)
+                  ListTile(
+                    leading: const Icon(Icons.event),
+                    title: Text(formatDay(businessTime(shift.startsAt), locale)),
+                    subtitle: shift.notes == null ? null : Text(shift.notes!),
+                    trailing: Text('${formatTime(shift.startsAt, locale)} – ${formatTime(shift.endsAt, locale)}'),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -275,21 +318,23 @@ class _AccountTabState extends State<AccountTab> {
     final state = AppScope.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(s.account)),
-      body: ListView(children: [
-        FutureBuilder(
-          future: _me,
-          builder: (context, snapshot) => ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person)),
-            title: Text(snapshot.data?.fullName ?? '…'),
-            subtitle: snapshot.data == null
-                ? null
-                : Text('${snapshot.data!.code} · ${snapshot.data!.mobile}', textDirection: TextDirection.ltr),
+      body: ListView(
+        children: [
+          FutureBuilder(
+            future: _me,
+            builder: (context, snapshot) => ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.person)),
+              title: Text(snapshot.data?.fullName ?? '…'),
+              subtitle: snapshot.data == null
+                  ? null
+                  : Text('${snapshot.data!.code} · ${snapshot.data!.mobile}', textDirection: TextDirection.ltr),
+            ),
           ),
-        ),
-        const Divider(),
-        ListTile(leading: const Icon(Icons.language), title: Text(s.language), trailing: const LanguageSwitch()),
-        ListTile(leading: const Icon(Icons.logout), title: Text(s.signOut), onTap: state.signOut),
-      ]),
+          const Divider(),
+          ListTile(leading: const Icon(Icons.language), title: Text(s.language), trailing: const LanguageSwitch()),
+          ListTile(leading: const Icon(Icons.logout), title: Text(s.signOut), onTap: state.signOut),
+        ],
+      ),
     );
   }
 }

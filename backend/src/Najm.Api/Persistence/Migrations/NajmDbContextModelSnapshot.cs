@@ -16,7 +16,7 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204125423_NotificationsRatingsPromotions";
+    public override string LastMigrationId => "20261204140420_AdminOperations";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,153 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
 
         NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Najm.Modules.Administration.Domain.AuditEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("action");
+
+                b.Property<Guid?>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<string>("ActorMobile")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("actor_mobile");
+
+                b.Property<string>("Details")
+                    .HasMaxLength(4000)
+                    .HasColumnType("character varying(4000)")
+                    .HasColumnName("details");
+
+                b.Property<string>("EntityId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("entity_id");
+
+                b.Property<string>("EntityType")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("entity_type");
+
+                b.Property<string>("IpAddress")
+                    .HasMaxLength(45)
+                    .HasColumnType("character varying(45)")
+                    .HasColumnName("ip_address");
+
+                b.Property<string>("Method")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("character varying(10)")
+                    .HasColumnName("method");
+
+                b.Property<DateTimeOffset>("OccurredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_at");
+
+                b.Property<string>("Path")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("path");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("reason");
+
+                var sequence = b.Property<long>("Sequence")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasColumnName("sequence");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(sequence);
+
+                b.Property<int>("StatusCode")
+                    .HasColumnType("integer")
+                    .HasColumnName("status_code");
+
+                b.HasKey("Id")
+                    .HasName("pk_audit_events");
+
+                b.HasIndex("ActorId")
+                    .HasDatabaseName("ix_audit_events_actor_id");
+
+                b.HasIndex("OccurredAt")
+                    .HasDatabaseName("ix_audit_events_occurred_at");
+
+                b.HasIndex("Sequence")
+                    .HasDatabaseName("ix_audit_events_sequence");
+
+                b.HasIndex("EntityType", "EntityId")
+                    .HasDatabaseName("ix_audit_events_entity_type_entity_id");
+
+                b.ToTable("audit_events", "administration");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Administration.Domain.BrandingSettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<string>("AppNameAr")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("app_name_ar");
+
+                b.Property<string>("AppNameEn")
+                    .IsRequired()
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("app_name_en");
+
+                b.Property<string>("DefaultLanguage")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)")
+                    .HasColumnName("default_language");
+
+                b.Property<string>("LogoUrl")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("logo_url");
+
+                b.Property<string>("PrimaryColor")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character varying(7)")
+                    .HasColumnName("primary_color");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid?>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_branding_settings");
+
+                b.ToTable("branding_settings", "administration");
+            });
 
         modelBuilder.Entity("Najm.Modules.Bookings.Domain.Booking", b =>
             {
@@ -1433,6 +1580,83 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("customer_vehicles", "customers");
             });
 
+        modelBuilder.Entity("Najm.Modules.Employees.Domain.AttendanceRecord", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset?>("ActualEnd")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("actual_end");
+
+                b.Property<DateTimeOffset?>("ActualStart")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("actual_start");
+
+                b.Property<string>("AdjustmentReason")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("adjustment_reason");
+
+                b.Property<int>("Adjustments")
+                    .HasColumnType("integer")
+                    .HasColumnName("adjustments");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("notes");
+
+                b.Property<Guid>("RecordedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recorded_by");
+
+                b.Property<Guid>("ShiftId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("shift_id");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("UpdatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("updated_by");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_attendance_records");
+
+                b.HasIndex("EmployeeId")
+                    .HasDatabaseName("ix_attendance_records_employee_id");
+
+                b.HasIndex("ShiftId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_attendance_records_shift_id");
+
+                b.ToTable("attendance_records", "employees");
+            });
+
         modelBuilder.Entity("Najm.Modules.Employees.Domain.Employee", b =>
             {
                 b.Property<Guid>("Id")
@@ -2428,6 +2652,23 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_notification_deliveries_notifications_notification_id");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Employees.Domain.AttendanceRecord", b =>
+            {
+                b.HasOne("Najm.Modules.Employees.Domain.Employee", null)
+                    .WithMany()
+                    .HasForeignKey("EmployeeId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_attendance_records_employees_employee_id");
+
+                b.HasOne("Najm.Modules.Employees.Domain.EmployeeShift", null)
+                    .WithMany()
+                    .HasForeignKey("ShiftId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_attendance_records_employee_shifts_shift_id");
             });
 
         modelBuilder.Entity("Najm.Modules.Employees.Domain.EmployeeShift", b =>

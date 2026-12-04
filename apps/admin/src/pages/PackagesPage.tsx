@@ -185,7 +185,7 @@ function PackageForm({ item, categories, onClose }: { item: Package | null; cate
                 style={{ flex: 1 }}
                 {...form.getInputProps(`features.${index}.en`)}
               />
-              <ActionIcon variant="subtle" color="red" mb={6} onClick={() => form.removeListItem('features', index)}>
+              <ActionIcon variant="subtle" color="red" mb={6} aria-label={t('common.remove')} onClick={() => form.removeListItem('features', index)}>
                 <IconTrash size={16} />
               </ActionIcon>
             </Group>

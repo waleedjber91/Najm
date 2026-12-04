@@ -1,7 +1,7 @@
-import { Anchor, Badge, Button, Card, Group, SimpleGrid, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Anchor, Badge, Button, Card, Group, Modal, SimpleGrid, Stack, Table, Text, TextInput, Title } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconCalendarPlus, IconSearch } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { IconCalendarPlus, IconSearch, IconUserCheck, IconUserOff } from '@tabler/icons-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -9,6 +9,7 @@ import { api, query } from '../api/client';
 import type { AdminBookingPage, CustomerDetail, CustomerSummary } from '../api/types';
 import { AttentionBadge, BookingStatusBadge } from '../components/bookings';
 import { PageHeader, QueryState, StatusBadge } from '../components/common';
+import { confirmAction, notifyError, notifySaved } from '../lib/feedback';
 import { formatDateTime, formatMoney } from '../lib/format';
 
 /** Customer lookup by mobile or name (read-only; customers manage their own data in the app). */
@@ -92,9 +93,12 @@ export function CustomerDetailPage() {
                 </Text>
                 <StatusBadge active={c.isActive} />
               </Group>
-              <Button component={Link} to={`/bookings/new?customerId=${c.id}`} leftSection={<IconCalendarPlus size={16} />}>
-                {t('bookings.new')}
-              </Button>
+              <Group gap="xs">
+                <AccountButton customerId={c.id} active={c.isActive} />
+                <Button component={Link} to={`/bookings/new?customerId=${c.id}`} leftSection={<IconCalendarPlus size={16} />} disabled={!c.isActive}>
+                  {t('bookings.new')}
+                </Button>
+              </Group>
             </Group>
 
             <SimpleGrid cols={{ base: 1, md: 2 }}>
@@ -174,6 +178,73 @@ export function CustomerDetailPage() {
           </Stack>
         )}
       </QueryState>
+    </>
+  );
+}
+
+/** Deactivate (reason required) or re-activate a customer's sign-in. */
+function AccountButton({ customerId, active }: { customerId: string; active: boolean }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
+  const change = useMutation({
+    mutationFn: (activate: boolean) =>
+      api.post<void>(`/admin/customers/${customerId}/${activate ? 'activate' : 'deactivate'}`, { reason: reason || null }),
+    onSuccess: async (_, activate) => {
+      await queryClient.invalidateQueries({ queryKey: ['/admin/customers'] });
+      notifySaved(activate ? t('customerAccount.activated') : t('customerAccount.deactivated'));
+      setAsking(false);
+      setReason('');
+    },
+    onError: notifyError,
+  });
+
+  if (!active) {
+    return (
+      <Button
+        variant="default"
+        leftSection={<IconUserCheck size={16} />}
+        loading={change.isPending}
+        onClick={() => confirmAction(t('customerAccount.activateConfirm'), () => change.mutate(true), false)}
+      >
+        {t('customerAccount.activate')}
+      </Button>
+    );
+  }
+  return (
+    <>
+      <Button variant="default" color="red" leftSection={<IconUserOff size={16} />} onClick={() => setAsking(true)}>
+        {t('customerAccount.deactivate')}
+      </Button>
+      <Modal opened={asking} onClose={() => setAsking(false)} title={t('customerAccount.deactivateTitle')}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            change.mutate(false);
+          }}
+        >
+          <Stack>
+            <Text size="sm">{t('customerAccount.deactivateHint')}</Text>
+            <TextInput
+              label={t('customerAccount.reason')}
+              value={reason}
+              onChange={(e) => setReason(e.currentTarget.value)}
+              maxLength={300}
+              required
+              data-autofocus
+            />
+            <Group justify="flex-end">
+              <Button variant="default" onClick={() => setAsking(false)}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" color="red" loading={change.isPending} disabled={!reason.trim()}>
+                {t('customerAccount.deactivate')}
+              </Button>
+            </Group>
+          </Stack>
+        </form>
+      </Modal>
     </>
   );
 }

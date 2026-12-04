@@ -12,7 +12,6 @@ class S {
 
   String _(String arabic, String english) => ar ? arabic : english;
 
-  String get appName => _('نجم', 'Najm');
   String get tagline => _('غسيل سيارتك أينما كنت', 'Your car washed wherever you are');
 
   // common
@@ -187,6 +186,7 @@ class S {
 
   // rating
   String get rate => _('قيّم الخدمة', 'Rate the service');
+  String stars(int n) => _('$n من 5', '$n out of 5');
   String get rateHint => _('كيف كانت تجربتك؟', 'How was your experience?');
   String get comment => _('تعليق (اختياري)', 'Comment (optional)');
   String get send => _('إرسال', 'Send');

@@ -15,6 +15,7 @@ public static class EmployeesModule
         builder.Services.AddSingleton<IModuleModelConfiguration, EmployeesModelConfiguration>();
         builder.Services.AddScoped<EmployeeAdminService>();
         builder.Services.AddScoped<ShiftService>();
+        builder.Services.AddScoped<AttendanceService>();
         builder.Services.AddScoped<IEmployeeRoster, EmployeeRoster>();
         builder.Services.AddScoped<IEmployeeDirectory, EmployeeDirectory>();
         return builder;

@@ -17,8 +17,6 @@ Future<void> main() async {
   await state.load();
 }
 
-const brand = Color(0xFF0B5FFF);
-
 class NajmEmployeeApp extends StatelessWidget {
   const NajmEmployeeApp({super.key, required this.state});
 
@@ -32,19 +30,19 @@ class NajmEmployeeApp extends StatelessWidget {
         listenable: state,
         builder: (context, _) => MaterialApp(
           debugShowCheckedModeBanner: false,
-          onGenerateTitle: (context) => S.of(context).appName,
+          onGenerateTitle: (context) => S.of(context).appTitle(state.appName),
           locale: state.locale,
           supportedLocales: const [Locale('ar'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: ThemeData(
-            colorScheme: ColorScheme.fromSeed(seedColor: brand),
+            colorScheme: ColorScheme.fromSeed(seedColor: state.branding.primaryColor),
             inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
           ),
           home: !state.ready
               ? const Scaffold(body: Center(child: CircularProgressIndicator()))
               : state.signedIn
-                  ? const HomeScreen()
-                  : const SignInScreen(),
+              ? const HomeScreen()
+              : const SignInScreen(),
         ),
       ),
     );

@@ -243,6 +243,7 @@ public sealed class AdminBookingsController(
 
     /// <summary>Prices a checkout for a customer (same as the app's quote).</summary>
     [HttpPost("quote")]
+    [NoAudit]
     [ProducesResponseType<QuoteResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]

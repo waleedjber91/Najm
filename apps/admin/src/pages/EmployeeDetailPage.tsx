@@ -6,6 +6,7 @@ import {
   Card,
   Group,
   Modal,
+  NumberInput,
   SimpleGrid,
   Stack,
   Table,
@@ -16,17 +17,18 @@ import {
   Title,
 } from '@mantine/core';
 import { DatePickerInput, TimeInput } from '@mantine/dates';
-import { IconChevronLeft, IconChevronRight, IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react';
+import { IconChevronLeft, IconChevronRight, IconCopy, IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { api, query } from '../api/client';
-import type { Employee, Shift, Unavailability, WithImpact } from '../api/types';
+import type { AttendanceHistory, AttendanceRow, Employee, Shift, Unavailability, WithImpact } from '../api/types';
 import { QueryState, StatusBadge } from '../components/common';
 import { confirmAction, notifyError, notifyImpact, notifySaved } from '../lib/feedback';
 import { businessIso, businessToday, formatDateTime, formatTime, inBusinessTime } from '../lib/format';
+import { AttendanceCountsBar, AttendanceForm, AttendanceTable } from './AttendancePage';
 import { EmployeeForm } from './EmployeesPage';
 
 /** Weeks start on Saturday (Jordanian weekend is Friday–Saturday; Saturday is the first working day). */
@@ -70,12 +72,16 @@ export function EmployeeDetailPage() {
               <Tabs.List>
                 <Tabs.Tab value="shifts">{t('employees.shifts')}</Tabs.Tab>
                 <Tabs.Tab value="unavailability">{t('employees.unavailability')}</Tabs.Tab>
+                <Tabs.Tab value="attendance">{t('attendance.history')}</Tabs.Tab>
               </Tabs.List>
               <Tabs.Panel value="shifts" pt="md">
                 <ShiftsPanel employee={e} />
               </Tabs.Panel>
               <Tabs.Panel value="unavailability" pt="md">
                 <UnavailabilityPanel employee={e} />
+              </Tabs.Panel>
+              <Tabs.Panel value="attendance" pt="md">
+                <AttendancePanel employee={e} />
               </Tabs.Panel>
             </Tabs>
             {editing && (
@@ -101,6 +107,7 @@ function ShiftsPanel({ employee }: { employee: Employee }) {
   const queryClient = useQueryClient();
   const [week, setWeek] = useState(() => weekStart(businessToday()));
   const [editing, setEditing] = useState<Shift | { date: string } | null>(null);
+  const [copying, setCopying] = useState(false);
   const base = `/admin/employees/${employee.id}/shifts`;
   const days = Array.from({ length: 7 }, (_, i) => dayjs(week).add(i, 'day').format('YYYY-MM-DD'));
   const shifts = useQuery({
@@ -135,9 +142,19 @@ function ShiftsPanel({ employee }: { employee: Employee }) {
             <Next size={16} />
           </ActionIcon>
         </Group>
-        <Button leftSection={<IconPlus size={16} />} disabled={!employee.isActive} onClick={() => setEditing({ date: businessToday() })}>
-          {t('employees.addShift')}
-        </Button>
+        <Group gap="xs">
+          <Button
+            variant="default"
+            leftSection={<IconCopy size={16} />}
+            disabled={!employee.isActive || !shifts.data?.length}
+            onClick={() => setCopying(true)}
+          >
+            {t('repeat.button')}
+          </Button>
+          <Button leftSection={<IconPlus size={16} />} disabled={!employee.isActive} onClick={() => setEditing({ date: businessToday() })}>
+            {t('employees.addShift')}
+          </Button>
+        </Group>
       </Group>
 
       <QueryState query={shifts}>
@@ -201,6 +218,107 @@ function ShiftsPanel({ employee }: { employee: Employee }) {
       </QueryState>
 
       {editing && <ShiftForm base={base} item={'id' in editing ? editing : null} date={'date' in editing ? editing.date : null} onClose={() => setEditing(null)} />}
+      {copying && shifts.data && <CopyWeekForm base={base} shifts={shifts.data} onClose={() => setCopying(false)} />}
+    </Stack>
+  );
+}
+
+/** Copies the shown week's shifts to the following weeks, skipping any that already exist. */
+function CopyWeekForm({ base, shifts, onClose }: { base: string; shifts: Shift[]; onClose: () => void }) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [weeks, setWeeks] = useState<number | string>(4);
+
+  const copy = useMutation({
+    mutationFn: async () => {
+      const count = Math.max(1, Math.min(12, Number(weeks) || 1));
+      const first = inBusinessTime(shifts[0].startsAt).startOf('day');
+      const existing = await api.get<Shift[]>(
+        `${base}${query({ from: first.add(7, 'day').format(), to: first.add(7 * (count + 1), 'day').format() })}`,
+      );
+      const taken = new Set(existing.map((s) => new Date(s.startsAt).getTime()));
+      let created = 0;
+      let skipped = 0;
+      for (let week = 1; week <= count; week++) {
+        for (const shift of shifts) {
+          // Adding days in business time keeps the local clock time.
+          const startsAt = inBusinessTime(shift.startsAt).add(7 * week, 'day');
+          const endsAt = inBusinessTime(shift.endsAt).add(7 * week, 'day');
+          if (taken.has(startsAt.valueOf())) {
+            skipped++;
+            continue;
+          }
+          try {
+            await api.post(base, { startsAt: startsAt.format(), endsAt: endsAt.format(), notes: shift.notes });
+            created++;
+          } catch {
+            skipped++;
+          }
+        }
+      }
+      return { created, skipped };
+    },
+    onSuccess: async (result) => {
+      await queryClient.invalidateQueries({ queryKey: [base] });
+      notifySaved(t('repeat.done', result));
+      onClose();
+    },
+    onError: notifyError,
+  });
+
+  return (
+    <Modal opened onClose={onClose} title={t('repeat.title')}>
+      <Stack>
+        <Text size="sm" c="dimmed">
+          {t('repeat.hint')}
+        </Text>
+        <NumberInput label={t('repeat.weeks')} value={weeks} onChange={setWeeks} min={1} max={12} allowDecimal={false} />
+        <Group justify="flex-end">
+          <Button variant="default" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button loading={copy.isPending} onClick={() => copy.mutate()}>
+            {t('repeat.button')}
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}
+
+// ---- attendance ----
+
+function AttendancePanel({ employee }: { employee: Employee }) {
+  const today = businessToday();
+  const [range, setRange] = useState<[string | null, string | null]>([dayjs(today).subtract(29, 'day').format('YYYY-MM-DD'), today]);
+  const [editing, setEditing] = useState<AttendanceRow | null>(null);
+  const { t } = useTranslation();
+  const from = range[0] ?? today;
+  const to = range[1] ?? from;
+  const history = useQuery({
+    queryKey: ['/admin/employees', employee.id, 'attendance', from, to],
+    queryFn: () => api.get<AttendanceHistory>(`/admin/employees/${employee.id}/attendance${query({ from, to })}`),
+  });
+  return (
+    <Stack>
+      <DatePickerInput
+        type="range"
+        label={t('bookings.dates')}
+        value={range}
+        onChange={setRange}
+        allowSingleDateInRange
+        maxDate={dayjs(from).add(92, 'day').format('YYYY-MM-DD')}
+        w={320}
+      />
+      <QueryState query={history}>
+        {(data) => (
+          <>
+            <AttendanceCountsBar counts={data.counts} />
+            <AttendanceTable rows={[...data.shifts].reverse()} onEdit={setEditing} />
+          </>
+        )}
+      </QueryState>
+      {editing && <AttendanceForm row={editing} onClose={() => setEditing(null)} />}
     </Stack>
   );
 }
