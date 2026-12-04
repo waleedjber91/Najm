@@ -274,9 +274,15 @@ class S {
   // notifications
   String get noNotifications => _('لا توجد إشعارات', 'No notifications yet');
   String get markAllRead => _('تعليم الكل كمقروء', 'Mark all as read');
+  String get earlier => _('سابقاً', 'Earlier');
+  String get noNotificationsHint => _('سنخبرك هنا بكل جديد عن زياراتك', 'We’ll let you know here about your visits');
+  String get unread => _('غير مقروء', 'Unread');
 
   // account
   String get profile => _('الملف الشخصي', 'Profile');
+  String get editProfile => _('تعديل الملف الشخصي', 'Edit profile');
+  String get myCarsAndPlaces => _('سياراتي وعناويني', 'My cars and places');
+  String get settingsAndHelp => _('الإعدادات والمساعدة', 'Settings and help');
   String get language => _('اللغة', 'Language');
   String get contactUs => _('تواصل معنا', 'Contact us');
   String get call => _('اتصال', 'Call');
