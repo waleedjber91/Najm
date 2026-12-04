@@ -47,6 +47,12 @@ class S {
   String get verify => _('دخول', 'Sign in');
   String get changeNumber => _('تغيير الرقم', 'Change number');
   String get signOut => _('تسجيل الخروج', 'Sign out');
+  String get mobileLocalHint => _('7X XXX XXXX', '7X XXX XXXX');
+  String get whatsappNote => _('سنرسل لك رمزاً من 6 أرقام عبر واتساب', 'We’ll send you a 6-digit code on WhatsApp');
+  String get enterCode => _('أدخل رمز التحقق', 'Enter the code');
+  String get resend => _('إعادة إرسال الرمز', 'Resend code');
+  String resendIn(int seconds) => _('إعادة الإرسال بعد $seconds ث', 'Resend in ${seconds}s');
+  String get codeResent => _('أرسلنا رمزاً جديداً', 'We sent a new code');
 
   // profile setup
   String get welcome => _('أهلاً بك!', 'Welcome!');

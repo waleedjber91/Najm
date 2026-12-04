@@ -74,6 +74,35 @@ Future<void> signIn() async {
   }
 }
 
+/// Sign-in and (with a brand-new number) profile setup.
+Future<void> signInShots() async {
+  if (state.signedIn) {
+    await state.signOut();
+    await wait(1500);
+  }
+  for (final code in ['ar', 'en']) {
+    await language(code);
+    await shot('signin-$code');
+  }
+  final fresh = '079${DateTime.now().millisecondsSinceEpoch % 10000000}'.padRight(10, '0');
+  await tester.enterText(find.byKey(const Key('mobile')), fresh);
+  await tap(find.byKey(const Key('sendCode')), ms: 2000);
+  await tester.enterText(find.byKey(const Key('code')), '1234');
+  await shot('signin-code-en');
+  await language('ar');
+  await shot('signin-code-ar');
+  await tester.enterText(find.byKey(const Key('code')), '123456');
+  await tap(find.byKey(const Key('verify')), ms: 3000);
+  await shot('profile-ar');
+  await language('en');
+  await shot('profile-en');
+  state.profileDone();
+  await wait();
+  await state.signOut();
+  await wait(1500);
+  await language('ar');
+}
+
 Future<void> tab(IconData icon) async => tap(find.byIcon(icon), ms: 2000);
 
 Future<void> gallery() async {
@@ -112,8 +141,9 @@ void main() {
     await tester.pumpWidget(NajmCustomerApp(state: state));
     await state.load();
     await wait(2500);
-    await signIn();
     final groups = _shots.split(',');
+    if (groups.contains('signin')) await signInShots();
+    await signIn();
     if (groups.contains('gallery')) await gallery();
   }, timeout: const Timeout(Duration(minutes: 15)));
 }
