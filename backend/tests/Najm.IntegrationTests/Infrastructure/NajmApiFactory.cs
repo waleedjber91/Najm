@@ -56,6 +56,11 @@ public sealed class NajmApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("Identity:Bootstrap:AdminMobile", BootstrapAdminMobile);
         builder.UseSetting("Storage:Local:RootPath", StorageRoot);
         builder.UseSetting("Storage:UrlSigningKey", "integration-tests-url-signing-key-0123456789");
+        // Tests run delivery and reminders explicitly (DispatchAllAsync / reminder job) instead of on a timer.
+        builder.UseSetting("Notifications:Dispatcher:Enabled", "false");
+        builder.UseSetting("Notifications:Reminders:Enabled", "false");
+        builder.UseSetting("Notifications:Push:Provider", "Fake");
+        builder.UseSetting("Notifications:WhatsApp:Provider", "Fake");
     }
 
     /// <summary>Uploaded files for this test run (deleted afterwards).</summary>

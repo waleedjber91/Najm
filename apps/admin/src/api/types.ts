@@ -266,6 +266,9 @@ export interface Booking {
   arrivedAt: string | null;
   serviceStartedAt: string | null;
   completedAt: string | null;
+  subtotal: number;
+  discount: number;
+  couponCode: string | null;
 }
 
 export interface BookingPhoto {
@@ -330,6 +333,7 @@ export interface AdminBooking {
   }[];
   arrival: Arrival | null;
   photos: BookingPhoto[];
+  rating: Rating | null;
 }
 
 export interface AdminBookingPage {
@@ -403,4 +407,126 @@ export interface ServiceSettings {
   maxPhotoSizeMb: number;
   onTheWayLeadMinutes: number;
   contactVisibleBeforeMinutes: number;
+}
+
+// ---- engagement: notifications, coupons, ratings, contact ----
+
+export interface LocalizedText {
+  en: string;
+  ar: string;
+}
+
+export type NotificationChannel = 'Push' | 'WhatsApp' | 'Sms';
+export type DeliveryStatus = 'Pending' | 'Sent' | 'Failed' | 'Skipped';
+
+export interface NotificationTemplate {
+  event: string;
+  audience: 'Customer' | 'Employee';
+  placeholders: string[];
+  title: LocalizedText;
+  body: LocalizedText;
+  inApp: boolean;
+  push: boolean;
+  whatsApp: boolean;
+  sms: boolean;
+  isCustomized: boolean;
+  defaultTitle: LocalizedText;
+  defaultBody: LocalizedText;
+}
+
+export type NotificationTemplateBody = Pick<NotificationTemplate, 'title' | 'body' | 'inApp' | 'push' | 'whatsApp' | 'sms'>;
+
+export interface NotificationSettings {
+  firstReminderMinutes: number;
+  secondReminderMinutes: number;
+  /** Which channels have a provider configured on the server. */
+  channels: { push: boolean; whatsApp: boolean; sms: boolean };
+}
+
+export interface Delivery {
+  id: Guid;
+  notificationId: Guid;
+  event: string;
+  audience: 'Customer' | 'Employee';
+  title: string | null;
+  channel: NotificationChannel;
+  status: DeliveryStatus;
+  attempts: number;
+  recipient: string | null;
+  userMobile: string | null;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+  nextAttemptAt: string;
+}
+
+export interface DeliveryPage {
+  items: Delivery[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ContactInfo {
+  whatsApp: string | null;
+  phone: string | null;
+  email: string | null;
+  website: string | null;
+  address: LocalizedText | null;
+  workingHours: LocalizedText | null;
+  message: LocalizedText | null;
+  updatedAt?: string;
+}
+
+export type DiscountType = 'Percentage' | 'FixedAmount';
+
+export interface CouponBody {
+  description: LocalizedText | null;
+  discountType: DiscountType;
+  value: number;
+  maxDiscount: number | null;
+  minSubtotal: number | null;
+  validFrom: string | null;
+  validTo: string | null;
+  maxRedemptions: number | null;
+  maxPerCustomer: number | null;
+  firstBookingOnly: boolean;
+  isActive: boolean;
+}
+
+export interface Coupon extends CouponBody {
+  id: Guid;
+  code: string;
+  redemptions: number;
+  createdAt: string;
+}
+
+export interface Rating {
+  score: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface RatingItem extends Rating {
+  bookingId: Guid;
+  reference: string;
+  startsAt: string;
+  customer: PersonRef;
+  employee: EmployeeRef | null;
+}
+
+export interface RatingPage {
+  items: RatingItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: { count: number; average: number | null; distribution: number[] };
+}
+
+export interface Quote {
+  items: { vehicleId: Guid; durationMinutes: number; subtotal: number; discount: number; total: number }[];
+  subtotal: number;
+  discount: number;
+  total: number;
+  couponCode: string | null;
 }

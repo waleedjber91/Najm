@@ -6,7 +6,11 @@ import {
   IconCalendarSearch,
   IconCar,
   IconCash,
+  IconBell,
   IconCategory,
+  IconDiscount,
+  IconHeadset,
+  IconStar,
   IconLayoutDashboard,
   IconLogout,
   IconMap2,
@@ -57,6 +61,15 @@ export function AdminLayout() {
         { to: '/availability', label: t('nav.availability'), icon: <IconCalendarSearch size={18} /> },
         { to: '/scheduling', label: t('nav.scheduling'), icon: <IconCalendarCog size={18} /> },
         { to: '/service-areas', label: t('nav.coverage'), icon: <IconMap2 size={18} /> },
+      ],
+    },
+    {
+      title: t('navEngagement.title'),
+      items: [
+        { to: '/notifications', label: t('navEngagement.notifications'), icon: <IconBell size={18} /> },
+        { to: '/coupons', label: t('navEngagement.coupons'), icon: <IconDiscount size={18} /> },
+        { to: '/ratings', label: t('navEngagement.ratings'), icon: <IconStar size={18} /> },
+        { to: '/contact', label: t('navEngagement.contact'), icon: <IconHeadset size={18} /> },
       ],
     },
     {

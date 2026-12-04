@@ -31,7 +31,7 @@ public interface IRosterChangeHandler
     Task<RosterImpact> EmployeeRosterChangedAsync(Guid employeeId, TimeRange range, string reason, CancellationToken ct);
 }
 
-public sealed record EmployeeInfo(Guid Id, string EmployeeCode, string FullName, string MobileNumber, bool IsActive);
+public sealed record EmployeeInfo(Guid Id, string EmployeeCode, string FullName, string MobileNumber, bool IsActive, Guid UserId);
 
 /// <summary>Employee names and codes for other modules (booking lists).</summary>
 public interface IEmployeeDirectory

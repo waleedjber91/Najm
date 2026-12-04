@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Najm.BuildingBlocks.Domain;
 using Najm.BuildingBlocks.Infrastructure.Persistence;
 using Najm.Modules.Bookings.Contracts;
 using Najm.Modules.Bookings.Domain;
@@ -22,7 +23,19 @@ internal sealed class BookingPayments(NajmDbContext db, TimeProvider clock) : IB
             b.PaymentStatus == PaymentStatus.Paid,
             b.Status is BookingStatus.Arrived or BookingStatus.ServiceStarted or BookingStatus.Completed,
             b.StartsAt,
-            b.Lines.Select(l => new PaymentLine(l.Name, l.Price)).ToList()));
+            Lines(b)));
+    }
+
+    /// <summary>The service lines, plus a negative discount line when a coupon was used.</summary>
+    private static List<PaymentLine> Lines(Booking b)
+    {
+        var lines = b.Lines.Select(l => new PaymentLine(l.Name, l.Price)).ToList();
+        if (b.DiscountAmount > 0)
+        {
+            lines.Add(new PaymentLine(new LocalizedText($"Discount ({b.CouponCode})", $"خصم ({b.CouponCode})"), -b.DiscountAmount));
+        }
+
+        return lines;
     }
 
     public async Task SetPaidAsync(Guid bookingId, bool paid, CancellationToken ct)

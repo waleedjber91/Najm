@@ -1,7 +1,10 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Najm.BuildingBlocks.Domain;
 using Najm.BuildingBlocks.Infrastructure.Persistence;
 using Najm.Modules.Bookings.Contracts;
+using Najm.Modules.Communications.Contracts;
+using Najm.Modules.Communications.Domain;
 using Najm.Modules.Employees.Contracts;
 using Najm.Modules.Payments.Domain;
 using Npgsql;
@@ -22,6 +25,7 @@ public sealed class PaymentService(
     IBookingPayments bookings,
     IEmployeeDirectory employees,
     PaymentsOptions options,
+    INotifier notifier,
     TimeProvider clock)
 {
     private const int MaxReasonLength = 300;
@@ -157,6 +161,19 @@ public sealed class PaymentService(
         db.Add(payment);
         db.Add(receipt);
         await bookings.SetPaidAsync(booking.BookingId, paid: true, ct);
+        var amountText = payment.Amount.ToString("0.000", CultureInfo.InvariantCulture);
+        notifier.Enqueue(new NotificationRequest(
+            booking.CustomerId,
+            NotificationAudience.Customer,
+            NotificationEvents.PaymentReceived,
+            new Dictionary<string, LocalizedText>
+            {
+                ["reference"] = new(booking.Reference, booking.Reference),
+                ["amount"] = new(amountText, amountText),
+                ["currency"] = payment.Currency == "JOD" ? new("JOD", "دينار") : new(payment.Currency, payment.Currency),
+                ["receipt"] = new(payment.ReceiptNumber, payment.ReceiptNumber),
+            },
+            booking.BookingId));
         try
         {
             await db.SaveChangesAsync(ct);

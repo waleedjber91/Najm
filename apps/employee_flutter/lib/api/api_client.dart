@@ -118,6 +118,15 @@ class ApiClient {
 
   Future<Job> job(String id) async => _job(await _send('GET', '/employee/bookings/$id'));
 
+  // ---- notifications ----
+
+  Future<NotificationPage> notifications({int page = 1, int pageSize = 50}) async => NotificationPage.fromJson(
+      await _send('GET', '/me/notifications', query: {'page': '$page', 'pageSize': '$pageSize'}) as Map<String, dynamic>);
+
+  Future<void> markNotificationRead(String id) => _send('POST', '/me/notifications/$id/read');
+
+  Future<void> markAllNotificationsRead() => _send('POST', '/me/notifications/read-all');
+
   Future<Job> setOff(String id) async => _job(await _send('POST', '/employee/bookings/$id/on-the-way'));
 
   Future<Job> arrive(String id, GpsFix fix) async =>

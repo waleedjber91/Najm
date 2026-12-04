@@ -6,6 +6,7 @@
     <ProjectReference Include="..\Customers\Najm.Modules.Customers.csproj" />
     <ProjectReference Include="..\Employees\Najm.Modules.Employees.csproj" />
     <ProjectReference Include="..\Bookings\Najm.Modules.Bookings.csproj" />
+    <ProjectReference Include="..\Communications\Najm.Modules.Communications.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

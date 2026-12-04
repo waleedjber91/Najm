@@ -8,12 +8,14 @@ using Najm.BuildingBlocks.Infrastructure.Storage;
 using Najm.BuildingBlocks.Infrastructure.Time;
 using Najm.BuildingBlocks.Infrastructure.Web;
 using Najm.Modules.Catalog;
+using Najm.Modules.Communications;
 using Najm.Modules.Coverage;
 using Najm.Modules.Customers;
 using Najm.Modules.Employees;
 using Najm.Modules.Identity;
 using Najm.Modules.Bookings;
 using Najm.Modules.Payments;
+using Najm.Modules.Promotions;
 using Najm.Modules.Scheduling;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -33,6 +35,8 @@ builder.AddEmployeesModule();
 builder.AddSchedulingModule();
 builder.AddBookingsModule();
 builder.AddPaymentsModule();
+builder.AddCommunicationsModule();
+builder.AddPromotionsModule();
 
 builder.Services
     .AddControllers()
@@ -44,6 +48,8 @@ builder.Services
     .AddApplicationPart(typeof(SchedulingModule).Assembly)
     .AddApplicationPart(typeof(BookingsModule).Assembly)
     .AddApplicationPart(typeof(PaymentsModule).Assembly)
+    .AddApplicationPart(typeof(CommunicationsModule).Assembly)
+    .AddApplicationPart(typeof(PromotionsModule).Assembly)
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddProblemDetails();

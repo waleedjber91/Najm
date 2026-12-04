@@ -4,6 +4,7 @@ using Najm.BuildingBlocks.Infrastructure.Storage;
 using Najm.BuildingBlocks.Infrastructure.Time;
 using Najm.Modules.Bookings.Application;
 using Najm.Modules.Bookings.Domain;
+using Najm.Modules.Catalog.Contracts;
 using Najm.Modules.Customers.Contracts;
 using Najm.Modules.Employees.Contracts;
 using Najm.Modules.Identity.Contracts;
@@ -18,9 +19,13 @@ public sealed record LocationBody(Guid? AddressId, double? Latitude, double? Lon
 public sealed record BookingItemBody(Guid VehicleId, Guid PackageId, IReadOnlyList<Guid>? ExtraIds, DateTimeOffset StartsAt);
 
 /// <summary>One item per vehicle; all items share the location. Items may use the same or different start times.</summary>
-public sealed record CreateBookingBody(LocationBody Location, IReadOnlyList<BookingItemBody> Items, string? Notes);
+/// <param name="CouponCode">Optional discount code for the whole checkout.</param>
+public sealed record CreateBookingBody(LocationBody Location, IReadOnlyList<BookingItemBody> Items, string? Notes, string? CouponCode = null);
 
-public sealed record AdminCreateBookingBody(Guid CustomerId, LocationBody Location, IReadOnlyList<BookingItemBody> Items, string? Notes);
+public sealed record AdminCreateBookingBody(
+    Guid CustomerId, LocationBody Location, IReadOnlyList<BookingItemBody> Items, string? Notes, string? CouponCode = null);
+
+public sealed record AdminQuoteBody(Guid CustomerId, IReadOnlyList<QuoteItemInput> Items, string? CouponCode);
 
 public sealed record CancelBody(string? Reason);
 
@@ -76,7 +81,10 @@ public sealed record BookingResponse(
     DateTimeOffset? OnTheWayAt,
     DateTimeOffset? ArrivedAt,
     DateTimeOffset? ServiceStartedAt,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    decimal Subtotal,
+    decimal Discount,
+    string? CouponCode);
 
 /// <param name="Url">Short-lived signed link (relative to the API host); request the booking again for a fresh one.</param>
 /// <param name="DistanceMeters">How far from the booking pin the photo was taken, when the phone reported a location.</param>
@@ -142,7 +150,36 @@ public sealed record AdminBookingResponse(
     IReadOnlyList<StatusChangeResponse> StatusHistory,
     IReadOnlyList<AssignmentChangeResponse> AssignmentHistory,
     ArrivalResponse? Arrival,
-    IReadOnlyList<PhotoResponse> Photos);
+    IReadOnlyList<PhotoResponse> Photos,
+    RatingResponse? Rating);
+
+public sealed record RatingResponse(int Score, string? Comment, DateTimeOffset CreatedAt);
+
+public sealed record RatingBody(int Score, string? Comment);
+
+public sealed record AdminRatingItem(
+    Guid BookingId,
+    string Reference,
+    int Score,
+    string? Comment,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset StartsAt,
+    PersonRef Customer,
+    EmployeeRef? Employee);
+
+/// <param name="Distribution">Number of 1-, 2-, 3-, 4- and 5-star ratings.</param>
+public sealed record RatingSummaryResponse(int Count, double? Average, IReadOnlyList<int> Distribution);
+
+public sealed record AdminRatingPage(IReadOnlyList<AdminRatingItem> Items, int Total, int Page, int PageSize, RatingSummaryResponse Summary);
+
+public sealed record QuoteBody(IReadOnlyList<QuoteItemInput> Items, string? CouponCode);
+
+public sealed record QuoteItemResponse(
+    Guid VehicleId, IReadOnlyList<QuoteLineResponse> Lines, int DurationMinutes, decimal Subtotal, decimal Discount, decimal Total);
+
+public sealed record QuoteLineResponse(QuoteLineKind Kind, Guid ItemId, string Name, decimal Price, int DurationMinutes);
+
+public sealed record QuoteResponse(IReadOnlyList<QuoteItemResponse> Items, decimal Subtotal, decimal Discount, decimal Total, string? CouponCode);
 
 // ---- employee app ----
 
@@ -232,7 +269,10 @@ public sealed class BookingMapper(
             Local(b.OnTheWayAt),
             Local(b.ArrivedAt),
             Local(b.ServiceStartedAt),
-            Local(b.CompletedAt));
+            Local(b.CompletedAt),
+            b.Subtotal,
+            b.DiscountAmount,
+            b.CouponCode);
     }
 
     public PhotoResponse ToPhoto(BookingPhoto p, Booking b) => new(
@@ -318,8 +358,36 @@ public sealed class BookingMapper(
             b.AttentionReason)).ToList();
     }
 
+    public static RatingResponse? ToRating(ServiceRating? r) => r is null ? null : new RatingResponse(r.Score, r.Comment, r.CreatedAt);
+
+    public static QuoteResponse ToQuote(PriceQuote q) => new(
+        q.Items.Select(i => new QuoteItemResponse(
+            i.VehicleId,
+            i.Quote.Lines.Select(l => new QuoteLineResponse(l.Kind, l.ItemId, L(l.Name), l.Price, l.DurationMinutes)).ToList(),
+            i.Quote.TotalDurationMinutes,
+            i.Subtotal,
+            i.Discount,
+            i.Total)).ToList(),
+        q.Subtotal,
+        q.Discount,
+        q.Total,
+        q.CouponCode);
+
+    public async Task<AdminRatingPage> ToRatingPageAsync(RatingPage page, int pageNumber, int pageSize, CancellationToken ct)
+    {
+        var refs = await LoadRefsAsync(page.Items.Select(x => x.Booking).ToList(), ct);
+        return new AdminRatingPage(
+            page.Items.Select(x => new AdminRatingItem(
+                x.Booking.Id, x.Booking.Reference, x.Rating.Score, x.Rating.Comment, time.ToLocal(x.Rating.CreatedAt),
+                time.ToLocal(x.Booking.StartsAt), refs.Customer(x.Booking.CustomerId), refs.Employee(x.Rating.EmployeeId))).ToList(),
+            page.Total,
+            pageNumber,
+            pageSize,
+            new RatingSummaryResponse(page.Summary.Count, page.Summary.Average, page.Summary.Distribution));
+    }
+
     public async Task<AdminBookingResponse> ToAdminResponseAsync(
-        Booking b, IReadOnlyList<BookingPhoto> photos, TimeSpan cutoff, DateTimeOffset now, CancellationToken ct)
+        Booking b, IReadOnlyList<BookingPhoto> photos, TimeSpan cutoff, DateTimeOffset now, CancellationToken ct, ServiceRating? rating = null)
     {
         var refs = await LoadRefsAsync([b], ct);
         return new AdminBookingResponse(
@@ -345,7 +413,8 @@ public sealed class BookingMapper(
                     time.ToLocal(c.At)))
                 .ToList(),
             ToArrival(b),
-            photos.Select(p => ToPhoto(p, b)).ToList());
+            photos.Select(p => ToPhoto(p, b)).ToList(),
+            ToRating(rating));
     }
 
     private async Task<Refs> LoadRefsAsync(IReadOnlyList<Booking> bookings, CancellationToken ct)

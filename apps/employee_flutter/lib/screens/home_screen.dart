@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
 import '../widgets/language_switch.dart';
 import 'job_screen.dart';
+import 'notifications_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,18 +18,38 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
+  int _unread = 0;
+  final _notifications = GlobalKey<NotificationsTabState>();
+
+  void _select(int i) {
+    setState(() => _tab = i);
+    if (i == 2) _notifications.currentState?.refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
-      body: IndexedStack(index: _tab, children: const [JobsTab(), ShiftsTab(), AccountTab()]),
+      body: IndexedStack(index: _tab, children: [
+        const JobsTab(),
+        const ShiftsTab(),
+        NotificationsTab(key: _notifications, onUnreadChanged: (n) => setState(() => _unread = n)),
+        const AccountTab(),
+      ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: _select,
         destinations: [
           NavigationDestination(icon: const Icon(Icons.assignment_outlined), label: s.jobs),
           NavigationDestination(icon: const Icon(Icons.schedule), label: s.shifts),
+          NavigationDestination(
+            icon: Badge(
+              isLabelVisible: _unread > 0,
+              label: Text(_unread > 99 ? '99+' : '$_unread'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+            label: s.notifications,
+          ),
           NavigationDestination(icon: const Icon(Icons.person_outline), label: s.account),
         ],
       ),

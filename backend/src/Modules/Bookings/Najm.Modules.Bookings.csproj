@@ -8,6 +8,8 @@
     <ProjectReference Include="..\Coverage\Najm.Modules.Coverage.csproj" />
     <ProjectReference Include="..\Employees\Najm.Modules.Employees.csproj" />
     <ProjectReference Include="..\Scheduling\Najm.Modules.Scheduling.csproj" />
+    <ProjectReference Include="..\Communications\Najm.Modules.Communications.csproj" />
+    <ProjectReference Include="..\Promotions\Najm.Modules.Promotions.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

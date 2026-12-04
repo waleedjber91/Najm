@@ -47,9 +47,14 @@ lib/
   device.dart          GPS, camera, phone/WhatsApp/maps
   api/                 HTTP client (token refresh, problem details), models, token storage
   l10n/strings.dart    Arabic and English texts
-  screens/             sign-in, home (jobs, shifts, account), job (visit)
+  screens/             sign-in, home (jobs, shifts, notifications, account), job (visit)
   widgets/             shared widgets and error display
 ```
+
+The Notifications tab lists in-app notifications (new, removed and moved jobs), with an unread badge. Push
+notifications are not wired yet: they need a Firebase project (`GoogleService-Info.plist` /
+`google-services.json`) and `firebase_messaging`. After that, register the token with `PUT /api/v1/me/devices`
+and set `Notifications:Push:Provider` on the server once the FCM sender exists.
 
 Tokens are kept in the Keychain / Android encrypted storage. Server error messages arrive already translated
 (the app sends `Accept-Language`).

@@ -23,6 +23,7 @@ public sealed class JobService(
     ServiceSettingsService serviceSettings,
     IFileStorage storage,
     BusinessTime time,
+    BookingNotifications notifications,
     TimeProvider clock)
 {
     private const int MaxReasonLength = 300;
@@ -329,6 +330,7 @@ public sealed class JobService(
     {
         try
         {
+            await notifications.CollectAsync(ct);
             await db.SaveChangesAsync(ct);
             return booking;
         }

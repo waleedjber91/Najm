@@ -6,6 +6,7 @@ using Najm.Modules.Catalog.Contracts;
 using Najm.Modules.Coverage.Contracts;
 using Najm.Modules.Customers.Contracts;
 using Najm.Modules.Employees.Contracts;
+using Najm.Modules.Promotions.Contracts;
 using Najm.Modules.Scheduling.Contracts;
 
 namespace Najm.Modules.Bookings.Application;
@@ -22,7 +23,15 @@ public sealed record CreateBookingsCommand(
     IReadOnlyList<BookingItemInput> Items,
     string? Notes,
     string? IdempotencyKey,
-    BookingActor Actor);
+    BookingActor Actor,
+    string? CouponCode = null);
+
+public sealed record QuoteItemInput(Guid VehicleId, Guid PackageId, IReadOnlyList<Guid>? ExtraIds);
+
+/// <summary>Price of one vehicle's service, with its share of the discount.</summary>
+public sealed record PriceQuoteItem(Guid VehicleId, ServiceQuote Quote, decimal Subtotal, decimal Discount, decimal Total);
+
+public sealed record PriceQuote(IReadOnlyList<PriceQuoteItem> Items, decimal Subtotal, decimal Discount, decimal Total, string? CouponCode);
 
 /// <param name="Replayed">True when the idempotency key matched an earlier request (nothing new was booked).</param>
 public sealed record BookingGroupResult(Guid GroupId, IReadOnlyList<Booking> Bookings, bool Replayed);
@@ -46,6 +55,8 @@ public sealed class BookingService(
     IScheduler scheduler,
     ISchedulingPolicy policy,
     IEmployeeDirectory employees,
+    ICoupons coupons,
+    BookingNotifications notifications,
     TimeProvider clock)
 {
     private const int MaxNotesLength = 500;
@@ -119,6 +130,22 @@ public sealed class BookingService(
         }
 
         var group = BookingGroup.Create(command.CustomerId, idempotencyKey, now);
+        var shares = new decimal[planned.Count];
+        CouponQuote? coupon = null;
+        if (TextNormalization.TrimToNull(command.CouponCode) is { } code)
+        {
+            // Under the booking lock, so coupon usage limits cannot be exceeded by parallel checkouts.
+            var couponResult = await QuoteCouponAsync(code, command.CustomerId, planned.Select(p => p.Quote.TotalPrice).ToList(), ct);
+            if (!couponResult.IsSuccess)
+            {
+                await transaction.RollbackAsync(ct);
+                return couponResult.Error;
+            }
+
+            (coupon, shares) = couponResult.Value;
+            coupons.Redeem(coupon, command.CustomerId, group.Id);
+        }
+
         db.Add(group);
         var bookings = new List<Booking>();
         for (var index = 0; index < planned.Count; index++)
@@ -155,11 +182,14 @@ public sealed class BookingService(
                 reservation.Value.ReservationId,
                 notes,
                 command.Actor,
-                now);
+                now,
+                shares[index],
+                coupon?.Code);
             db.Add(booking);
             bookings.Add(booking);
         }
 
+        await notifications.CollectAsync(ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return new BookingGroupResult(group.Id, bookings, Replayed: false);
@@ -182,6 +212,14 @@ public sealed class BookingService(
             }
 
             booking.Cancel(actor, cleaned, now);
+
+            // The coupon use comes back once every booking of the checkout is cancelled.
+            if (booking.CouponCode is not null
+                && !await db.Set<Booking>().AnyAsync(b => b.GroupId == booking.GroupId && b.Id != booking.Id && b.Status != BookingStatus.Cancelled, ct))
+            {
+                await coupons.ReleaseAsync(booking.GroupId, ct);
+            }
+
             return Result.Success();
         }, ct, allowVisitInProgress: true);
     }
@@ -319,6 +357,7 @@ public sealed class BookingService(
 
         try
         {
+            await notifications.CollectAsync(ct);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
         }
@@ -328,6 +367,88 @@ public sealed class BookingService(
         }
 
         return booking;
+    }
+
+    /// <summary>
+    /// Prices a checkout without booking: current catalog prices per vehicle and, with a coupon, the discount the
+    /// coupon would give now (it is checked again when booking).
+    /// </summary>
+    public async Task<Result<PriceQuote>> QuoteAsync(Guid customerId, IReadOnlyList<QuoteItemInput> items, string? couponCode, CancellationToken ct)
+    {
+        items ??= [];
+        if (items.Count is 0 or > BookingErrors.MaxItems || items.Select(i => i.VehicleId).Distinct().Count() != items.Count)
+        {
+            return BookingErrors.ItemsInvalid;
+        }
+
+        var vehicles = await customers.GetVehiclesAsync(customerId, items.Select(i => i.VehicleId).ToList(), ct);
+        if (vehicles.Count != items.Count)
+        {
+            return BookingErrors.VehicleNotFound;
+        }
+
+        var quotes = new List<ServiceQuote>();
+        foreach (var item in items)
+        {
+            var quote = await quoter.QuoteAsync(vehicles.Single(v => v.Id == item.VehicleId).VehicleCategoryId, item.PackageId, item.ExtraIds ?? [], ct);
+            if (!quote.IsSuccess)
+            {
+                return quote.Error;
+            }
+
+            quotes.Add(quote.Value);
+        }
+
+        var shares = new decimal[quotes.Count];
+        string? code = null;
+        if (TextNormalization.TrimToNull(couponCode) is { } requested)
+        {
+            var couponResult = await QuoteCouponAsync(requested, customerId, quotes.Select(q => q.TotalPrice).ToList(), ct);
+            if (!couponResult.IsSuccess)
+            {
+                return couponResult.Error;
+            }
+
+            (var coupon, shares) = couponResult.Value;
+            code = coupon.Code;
+        }
+
+        var lines = items.Select((item, i) => new PriceQuoteItem(
+            item.VehicleId, quotes[i], quotes[i].TotalPrice, shares[i], quotes[i].TotalPrice - shares[i])).ToList();
+        return new PriceQuote(lines, lines.Sum(l => l.Subtotal), lines.Sum(l => l.Discount), lines.Sum(l => l.Total), code);
+    }
+
+    private async Task<Result<(CouponQuote Coupon, decimal[] Shares)>> QuoteCouponAsync(
+        string code, Guid customerId, IReadOnlyList<decimal> subtotals, CancellationToken ct)
+    {
+        var isFirstBooking = !await db.Set<Booking>().AnyAsync(b => b.CustomerId == customerId && b.Status != BookingStatus.Cancelled, ct);
+        var result = await coupons.QuoteAsync(code, customerId, subtotals.Sum(), isFirstBooking, ct);
+        return result.IsSuccess ? (result.Value, SplitDiscount(result.Value.Discount, subtotals)) : result.Error;
+    }
+
+    /// <summary>
+    /// Splits an order discount across its bookings in proportion to their subtotals, in fils (0.001 JOD); the last
+    /// booking takes the rounding remainder so the shares add up exactly.
+    /// </summary>
+    public static decimal[] SplitDiscount(decimal discount, IReadOnlyList<decimal> subtotals)
+    {
+        var total = subtotals.Sum();
+        var shares = new decimal[subtotals.Count];
+        if (discount <= 0 || total <= 0)
+        {
+            return shares;
+        }
+
+        var remaining = discount;
+        for (var i = 0; i < subtotals.Count; i++)
+        {
+            shares[i] = i == subtotals.Count - 1
+                ? remaining
+                : Math.Min(Math.Round(discount * subtotals[i] / total, 3, MidpointRounding.ToZero), subtotals[i]);
+            remaining -= shares[i];
+        }
+
+        return shares;
     }
 
     private async Task<BookingGroupResult?> FindGroupAsync(Guid customerId, string idempotencyKey, CancellationToken ct)

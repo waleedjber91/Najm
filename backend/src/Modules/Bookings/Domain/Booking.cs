@@ -254,6 +254,15 @@ public sealed class Booking
 
     public List<BookingLine> Lines { get; private set; } = [];
 
+    /// <summary>Sum of the lines, before any discount.</summary>
+    public decimal Subtotal { get; private set; }
+
+    /// <summary>This booking's share of the checkout's coupon discount.</summary>
+    public decimal DiscountAmount { get; private set; }
+
+    public string? CouponCode { get; private set; }
+
+    /// <summary>What the customer pays: <see cref="Subtotal"/> minus <see cref="DiscountAmount"/>.</summary>
     public decimal TotalPrice { get; private set; }
 
     public int DurationMinutes { get; private set; }
@@ -325,8 +334,16 @@ public sealed class Booking
         Guid reservationId,
         string? customerNotes,
         BookingActor actor,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        decimal discount = 0,
+        string? couponCode = null)
     {
+        var subtotal = lines.Sum(l => l.Price);
+        if (discount < 0 || discount > subtotal)
+        {
+            throw new ArgumentOutOfRangeException(nameof(discount), "The discount must be between 0 and the subtotal.");
+        }
+
         var booking = new Booking
         {
             Id = id,
@@ -343,7 +360,10 @@ public sealed class Booking
             Location = location,
             PackageId = packageId,
             Lines = [.. lines],
-            TotalPrice = lines.Sum(l => l.Price),
+            Subtotal = subtotal,
+            DiscountAmount = discount,
+            CouponCode = discount > 0 ? couponCode : null,
+            TotalPrice = subtotal - discount,
             DurationMinutes = lines.Sum(l => l.DurationMinutes),
             StartsAt = time.Start,
             EndsAt = time.End,

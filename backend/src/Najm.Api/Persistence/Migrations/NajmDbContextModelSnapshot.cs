@@ -16,7 +16,7 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261203230201_ServiceExecution";
+    public override string LastMigrationId => "20261204125423_NotificationsRatingsPromotions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -60,6 +60,11 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("completed_at");
 
+                b.Property<string>("CouponCode")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("coupon_code");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -76,6 +81,11 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(500)
                     .HasColumnType("character varying(500)")
                     .HasColumnName("customer_notes");
+
+                b.Property<decimal>("DiscountAmount")
+                    .HasPrecision(10, 3)
+                    .HasColumnType("numeric(10,3)")
+                    .HasColumnName("discount_amount");
 
                 b.Property<int>("DurationMinutes")
                     .HasColumnType("integer")
@@ -167,6 +177,11 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(30)
                     .HasColumnType("character varying(30)")
                     .HasColumnName("status");
+
+                b.Property<decimal>("Subtotal")
+                    .HasPrecision(10, 3)
+                    .HasColumnType("numeric(10,3)")
+                    .HasColumnName("subtotal");
 
                 b.Property<decimal>("TotalPrice")
                     .HasPrecision(10, 3)
@@ -424,6 +439,56 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_booking_status_history_booking_id");
 
                 b.ToTable("booking_status_history", "bookings");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Bookings.Domain.ServiceRating", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("BookingId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("booking_id");
+
+                b.Property<string>("Comment")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("comment");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<Guid>("EmployeeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("employee_id");
+
+                b.Property<int>("Score")
+                    .HasColumnType("integer")
+                    .HasColumnName("score");
+
+                b.HasKey("Id")
+                    .HasName("pk_service_ratings");
+
+                b.HasIndex("BookingId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_service_ratings_booking_id");
+
+                b.HasIndex("CreatedAt")
+                    .HasDatabaseName("ix_service_ratings_created_at");
+
+                b.HasIndex("EmployeeId", "CreatedAt")
+                    .HasDatabaseName("ix_service_ratings_employee_id_created_at");
+
+                b.ToTable("service_ratings", "bookings", t =>
+                    {
+                        t.HasCheckConstraint("ck_service_ratings_score", "score BETWEEN 1 AND 5");
+                    });
             });
 
         modelBuilder.Entity("Najm.Modules.Bookings.Domain.ServiceSettings", b =>
@@ -803,6 +868,327 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_vehicle_models_make_id");
 
                 b.ToTable("vehicle_models", "catalog");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Communications.Domain.ContactInfo", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<string>("Address")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("address");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("email");
+
+                b.Property<string>("Message")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("message");
+
+                b.Property<string>("Phone")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("phone");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<string>("Website")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("website");
+
+                b.Property<string>("WhatsApp")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("whats_app");
+
+                b.Property<string>("WorkingHours")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("working_hours");
+
+                b.HasKey("Id")
+                    .HasName("pk_contact_info");
+
+                b.ToTable("contact_info", "communications");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Communications.Domain.Notification", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Audience")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("audience");
+
+                b.Property<string>("Body")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("body");
+
+                b.Property<Guid?>("BookingId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("booking_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("DedupeKey")
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("dedupe_key");
+
+                b.Property<string>("Event")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("event");
+
+                b.Property<bool>("HiddenInApp")
+                    .HasColumnType("boolean")
+                    .HasColumnName("hidden_in_app");
+
+                b.Property<DateTimeOffset?>("ProcessedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("processed_at");
+
+                b.Property<DateTimeOffset?>("ReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("read_at");
+
+                b.Property<string>("Title")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("title");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<string>("Values")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("values");
+
+                b.HasKey("Id")
+                    .HasName("pk_notifications");
+
+                b.HasIndex("CreatedAt")
+                    .HasDatabaseName("ix_notifications_unprocessed")
+                    .HasFilter("processed_at IS NULL");
+
+                b.HasIndex("DedupeKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_notifications_dedupe_key")
+                    .HasFilter("dedupe_key IS NOT NULL");
+
+                b.HasIndex("UserId", "CreatedAt")
+                    .HasDatabaseName("ix_notifications_user_id_created_at");
+
+                b.ToTable("notifications", "communications");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Communications.Domain.NotificationDelivery", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<string>("Channel")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("channel");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(5)
+                    .HasColumnType("character varying(5)")
+                    .HasColumnName("language");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("last_error");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<Guid>("NotificationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("notification_id");
+
+                b.Property<string>("ProviderReference")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("provider_reference");
+
+                b.Property<string>("Recipient")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("recipient");
+
+                b.Property<DateTimeOffset?>("SentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_at");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("status");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_notification_deliveries");
+
+                b.HasIndex("CreatedAt")
+                    .HasDatabaseName("ix_notification_deliveries_created_at");
+
+                b.HasIndex("NextAttemptAt")
+                    .HasDatabaseName("ix_notification_deliveries_pending")
+                    .HasFilter("status = 'Pending'");
+
+                b.HasIndex("NotificationId")
+                    .HasDatabaseName("ix_notification_deliveries_notification_id");
+
+                b.ToTable("notification_deliveries", "communications");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Communications.Domain.NotificationSettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<int>("FirstReminderMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("first_reminder_minutes");
+
+                b.Property<int>("SecondReminderMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("second_reminder_minutes");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_notification_settings");
+
+                b.ToTable("notification_settings", "communications");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Communications.Domain.NotificationTemplate", b =>
+            {
+                b.Property<string>("Event")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("event");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("body");
+
+                b.Property<bool>("InApp")
+                    .HasColumnType("boolean")
+                    .HasColumnName("in_app");
+
+                b.Property<bool>("Push")
+                    .HasColumnType("boolean")
+                    .HasColumnName("push");
+
+                b.Property<bool>("Sms")
+                    .HasColumnType("boolean")
+                    .HasColumnName("sms");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("title");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<bool>("WhatsApp")
+                    .HasColumnType("boolean")
+                    .HasColumnName("whats_app");
+
+                b.HasKey("Event")
+                    .HasName("pk_notification_templates");
+
+                b.ToTable("notification_templates", "communications");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Communications.Domain.UserDevice", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset>("LastSeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("last_seen_at");
+
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("platform");
+
+                b.Property<string>("Token")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("token");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_user_devices");
+
+                b.HasIndex("Token")
+                    .IsUnique()
+                    .HasDatabaseName("ix_user_devices_token");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_user_devices_user_id");
+
+                b.ToTable("user_devices", "communications");
             });
 
         modelBuilder.Entity("Najm.Modules.Coverage.Domain.ServiceArea", b =>
@@ -1604,6 +1990,140 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("payment_receipts", "payments");
             });
 
+        modelBuilder.Entity("Najm.Modules.Promotions.Domain.Coupon", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Description")
+                    .HasColumnType("jsonb")
+                    .HasColumnName("description");
+
+                b.Property<string>("DiscountType")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("discount_type");
+
+                b.Property<bool>("FirstBookingOnly")
+                    .HasColumnType("boolean")
+                    .HasColumnName("first_booking_only");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<decimal?>("MaxDiscount")
+                    .HasPrecision(10, 3)
+                    .HasColumnType("numeric(10,3)")
+                    .HasColumnName("max_discount");
+
+                b.Property<int?>("MaxPerCustomer")
+                    .HasColumnType("integer")
+                    .HasColumnName("max_per_customer");
+
+                b.Property<int?>("MaxRedemptions")
+                    .HasColumnType("integer")
+                    .HasColumnName("max_redemptions");
+
+                b.Property<decimal?>("MinSubtotal")
+                    .HasPrecision(10, 3)
+                    .HasColumnType("numeric(10,3)")
+                    .HasColumnName("min_subtotal");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<DateTimeOffset?>("ValidFrom")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("valid_from");
+
+                b.Property<DateTimeOffset?>("ValidTo")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("valid_to");
+
+                b.Property<decimal>("Value")
+                    .HasPrecision(10, 3)
+                    .HasColumnType("numeric(10,3)")
+                    .HasColumnName("value");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_coupons");
+
+                b.HasIndex("Code")
+                    .IsUnique()
+                    .HasDatabaseName("ix_coupons_code");
+
+                b.ToTable("coupons", "promotions");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Promotions.Domain.CouponRedemption", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("code");
+
+                b.Property<Guid>("CouponId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("coupon_id");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<decimal>("Discount")
+                    .HasPrecision(10, 3)
+                    .HasColumnType("numeric(10,3)")
+                    .HasColumnName("discount");
+
+                b.Property<Guid>("OrderId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("order_id");
+
+                b.Property<DateTimeOffset>("RedeemedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("redeemed_at");
+
+                b.Property<DateTimeOffset?>("ReleasedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("released_at");
+
+                b.HasKey("Id")
+                    .HasName("pk_coupon_redemptions");
+
+                b.HasIndex("OrderId")
+                    .HasDatabaseName("ix_coupon_redemptions_order_id");
+
+                b.HasIndex("CouponId", "CustomerId")
+                    .HasDatabaseName("ix_coupon_redemptions_coupon_id_customer_id");
+
+                b.ToTable("coupon_redemptions", "promotions");
+            });
+
         modelBuilder.Entity("Najm.Modules.Scheduling.Domain.BusinessClosure", b =>
             {
                 b.Property<Guid>("Id")
@@ -1786,6 +2306,16 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_booking_status_history_bookings_booking_id");
             });
 
+        modelBuilder.Entity("Najm.Modules.Bookings.Domain.ServiceRating", b =>
+            {
+                b.HasOne("Najm.Modules.Bookings.Domain.Booking", null)
+                    .WithOne()
+                    .HasForeignKey("Najm.Modules.Bookings.Domain.ServiceRating", "BookingId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_service_ratings_bookings_booking_id");
+            });
+
         modelBuilder.Entity("Najm.Modules.Catalog.Domain.ServiceExtra", b =>
             {
                 b.OwnsMany("Najm.Modules.Catalog.Domain.VehiclePrice", "Prices", b1 =>
@@ -1890,6 +2420,16 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_vehicle_models_vehicle_makes_make_id");
             });
 
+        modelBuilder.Entity("Najm.Modules.Communications.Domain.NotificationDelivery", b =>
+            {
+                b.HasOne("Najm.Modules.Communications.Domain.Notification", null)
+                    .WithMany()
+                    .HasForeignKey("NotificationId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_notification_deliveries_notifications_notification_id");
+            });
+
         modelBuilder.Entity("Najm.Modules.Employees.Domain.EmployeeShift", b =>
             {
                 b.HasOne("Najm.Modules.Employees.Domain.Employee", null)
@@ -1938,6 +2478,16 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_payment_receipts_cash_payments_payment_id");
+            });
+
+        modelBuilder.Entity("Najm.Modules.Promotions.Domain.CouponRedemption", b =>
+            {
+                b.HasOne("Najm.Modules.Promotions.Domain.Coupon", null)
+                    .WithMany()
+                    .HasForeignKey("CouponId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_coupon_redemptions_coupons_coupon_id");
             });
 
         modelBuilder.Entity("Najm.Modules.Bookings.Domain.Booking", b =>

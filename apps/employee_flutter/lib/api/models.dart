@@ -349,3 +349,53 @@ class GpsFix {
 
   Map<String, Object> toJson() => {'latitude': latitude, 'longitude': longitude, 'accuracyMeters': accuracyMeters};
 }
+
+/// An in-app notification (texts already in the requested language).
+class AppNotification {
+  AppNotification({
+    required this.id,
+    required this.event,
+    required this.title,
+    required this.body,
+    required this.bookingId,
+    required this.createdAt,
+    required this.readAt,
+  });
+
+  factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
+        id: j['id'] as String,
+        event: j['event'] as String,
+        title: j['title'] as String,
+        body: j['body'] as String,
+        bookingId: j['bookingId'] as String?,
+        createdAt: _date(j['createdAt']),
+        readAt: j['readAt'] == null ? null : _date(j['readAt']),
+      );
+
+  final String id;
+  final String event;
+  final String title;
+  final String body;
+  final String? bookingId;
+  final DateTime createdAt;
+  final DateTime? readAt;
+
+  bool get isRead => readAt != null;
+
+  /// Removed jobs are no longer visible to this employee, so they do not open.
+  bool get opensJob => bookingId != null && event != 'job.removed';
+}
+
+class NotificationPage {
+  NotificationPage({required this.items, required this.total, required this.unread});
+
+  factory NotificationPage.fromJson(Map<String, dynamic> j) => NotificationPage(
+        items: _list(j['items']).map(AppNotification.fromJson).toList(),
+        total: j['total'] as int,
+        unread: j['unread'] as int,
+      );
+
+  final List<AppNotification> items;
+  final int total;
+  final int unread;
+}

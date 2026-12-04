@@ -1,4 +1,4 @@
-# Bookings API (Phases 4–5)
+# Bookings API (Phases 4–6)
 
 Base path `/api/v1`. Conventions (errors, `Accept-Language`, auth) are in [identity.md](identity.md); times and
 time zone rules are in [employees-scheduling.md](employees-scheduling.md).
@@ -24,7 +24,8 @@ request is retried with the same key, the original bookings come back with `200`
     { "vehicleId": "…", "packageId": "…", "extraIds": ["…"], "startsAt": "2026-12-05T10:00:00+03:00" },
     { "vehicleId": "…", "packageId": "…", "extraIds": [], "startsAt": "2026-12-05T10:00:00+03:00" }
   ],
-  "notes": "Ring the bell twice"
+  "notes": "Ring the bell twice",
+  "couponCode": "SUMMER-25"
 }
 ```
 
@@ -34,6 +35,8 @@ request is retried with the same key, the original bookings come back with `200`
   different ones. Get start times from `GET /availability` for each vehicle's category.
 - The request is **all or nothing**. If any vehicle cannot be staffed, nothing is booked and the response says
   which vehicle failed.
+- `couponCode` is optional and applies to the whole checkout. The discount is split across the bookings. Coupon
+  errors (`promotions.*`) book nothing; see [notifications-promotions-ratings.md](notifications-promotions-ratings.md#coupons).
 
 `201` (new) or `200` (replayed):
 
@@ -52,6 +55,31 @@ request is retried with the same key, the original bookings come back with `200`
 | `bookings.notes_too_long` / `bookings.idempotency_key_invalid` | 400 | Notes over 500 characters; key not 1–100 characters |
 | `bookings.slot_unavailable` | 409 | The slot was taken or is not a published slot time (single vehicle). Show availability again |
 | `bookings.item_unavailable` | 409 | Vehicle *n* of a multi-vehicle request could not be staffed. The title names it |
+
+### Price quote
+
+`POST /bookings/quote` (customer sign-in) prices a checkout before booking, with an optional coupon. No time is
+needed and nothing is reserved:
+
+```json
+{ "items": [ { "vehicleId": "…", "packageId": "…", "extraIds": [] } ], "couponCode": "SUMMER-25" }
+```
+
+```json
+{
+  "items": [
+    { "vehicleId": "…", "lines": [ { "kind": "Package", "itemId": "…", "name": "Express Wash", "price": 7.5, "durationMinutes": 45 } ],
+      "durationMinutes": 45, "subtotal": 7.5, "discount": 0.75, "total": 6.75 }
+  ],
+  "subtotal": 7.5,
+  "discount": 0.75,
+  "total": 6.75,
+  "couponCode": "SUMMER-25"
+}
+```
+
+Coupon checks run again when booking, because limits may be reached in between. Admins use
+`POST /admin/bookings/quote` with an extra `customerId`.
 
 ### The booking object
 
@@ -84,9 +112,15 @@ request is retried with the same key, the original bookings come back with `200`
   "onTheWayAt": null,
   "arrivedAt": null,
   "serviceStartedAt": null,
-  "completedAt": null
+  "completedAt": null,
+  "subtotal": 7.5,
+  "discount": 0,
+  "couponCode": null
 }
 ```
+
+`totalPrice` is what the customer pays: `subtotal` (the lines) minus this booking's share of the coupon
+`discount`.
 
 `reference` is an 8-character code to read out to support. Names follow `Accept-Language`.
 
@@ -106,6 +140,7 @@ self-service is allowed; after it, show "contact us".
 | `GET /me/bookings/{id}` | `404 bookings.not_found` if it is not this customer's |
 | `POST /me/bookings/{id}/cancel` | `{ "reason": "optional" }` → the booking. Frees the slot |
 | `POST /me/bookings/{id}/reschedule` | `{ "startsAt": "…", "reason": "optional" }` → the booking. Use a slot from `GET /availability` |
+| `POST /me/bookings/{id}/rating` / `GET …/rating` | Rate a completed booking (1–5, optional comment), once; see [ratings](notifications-promotions-ratings.md#ratings) |
 
 Cancel and reschedule are allowed while the booking is `Confirmed` and more than the cutoff (default 2 hours,
 admin setting `customerChangeCutoffMinutes`) remains before the start. Otherwise they return

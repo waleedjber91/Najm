@@ -83,4 +83,24 @@ public static class BookingErrors
         new(
             $"Vehicle {index + 1} ({plateNumber}): the selected time is no longer available. Nothing was booked; please choose another slot.",
             $"المركبة {index + 1} ({plateNumber}): الموعد المختار لم يعد متاحاً. لم يتم حجز أي شيء؛ يرجى اختيار موعد آخر."));
+
+    public static readonly Error RatingInvalid = new(
+        "bookings.rating_invalid",
+        ErrorType.Validation,
+        new("Choose 1 to 5 stars; comments can be up to 500 characters.", "اختر من 1 إلى 5 نجوم؛ التعليق حتى 500 حرف."));
+
+    public static readonly Error RatingNotAllowed = new(
+        "bookings.rating_not_allowed",
+        ErrorType.Conflict,
+        new("Bookings can be rated within 30 days after the service is completed.", "يمكن تقييم الحجز خلال 30 يوماً من اكتمال الخدمة."));
+
+    public static readonly Error AlreadyRated = new(
+        "bookings.already_rated",
+        ErrorType.Conflict,
+        new("This booking has already been rated.", "تم تقييم هذا الحجز من قبل."));
+
+    public static readonly Error RatingNotFound = new(
+        "bookings.rating_not_found",
+        ErrorType.NotFound,
+        new("This booking has not been rated yet.", "لم يتم تقييم هذا الحجز بعد."));
 }

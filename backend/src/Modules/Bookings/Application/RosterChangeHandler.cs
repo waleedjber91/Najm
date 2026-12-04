@@ -12,7 +12,8 @@ namespace Najm.Modules.Bookings.Application;
 /// moved to another eligible employee; bookings that cannot be moved are flagged for an admin and keep their
 /// current assignment until resolved.
 /// </summary>
-internal sealed class RosterChangeHandler(NajmDbContext db, IScheduler scheduler, IEmployeeRoster roster, TimeProvider clock)
+internal sealed class RosterChangeHandler(
+    NajmDbContext db, IScheduler scheduler, IEmployeeRoster roster, BookingNotifications notifications, TimeProvider clock)
     : IRosterChangeHandler
 {
     public async Task<RosterImpact> EmployeeRosterChangedAsync(Guid employeeId, TimeRange range, string reason, CancellationToken ct)
@@ -60,6 +61,7 @@ internal sealed class RosterChangeHandler(NajmDbContext db, IScheduler scheduler
             }
         }
 
+        await notifications.CollectAsync(ct);
         await db.SaveChangesAsync(ct);
         return new RosterImpact(affected, reassigned, flagged);
     }

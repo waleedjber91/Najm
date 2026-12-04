@@ -41,6 +41,9 @@ internal sealed class BookingsModelConfiguration : IModuleModelConfiguration
             booking.Property(b => b.Status).HasConversion<string>().HasMaxLength(30);
             booking.Property(b => b.PaymentStatus).HasConversion<string>().HasMaxLength(20);
             booking.Property(b => b.TotalPrice).HasPrecision(10, 3);
+            booking.Property(b => b.Subtotal).HasPrecision(10, 3);
+            booking.Property(b => b.DiscountAmount).HasPrecision(10, 3);
+            booking.Property(b => b.CouponCode).HasMaxLength(20);
             booking.Property(b => b.AttentionReason).HasMaxLength(100);
             booking.Property(b => b.CustomerNotes).HasMaxLength(500);
             booking.Property(b => b.CancellationReason).HasMaxLength(300);
@@ -85,6 +88,19 @@ internal sealed class BookingsModelConfiguration : IModuleModelConfiguration
             photo.Property(p => p.ContentType).HasMaxLength(50);
             photo.HasOne<Booking>().WithMany().HasForeignKey(p => p.BookingId).OnDelete(DeleteBehavior.Cascade);
             photo.HasIndex(p => new { p.BookingId, p.Kind });
+        });
+
+        modelBuilder.Entity<ServiceRating>(rating =>
+        {
+            rating.ToTable("service_ratings", Schema);
+            rating.HasKey(r => r.Id);
+            rating.Property(r => r.Id).ValueGeneratedNever();
+            rating.Property(r => r.Comment).HasMaxLength(ServiceRating.MaxCommentLength);
+            rating.HasOne<Booking>().WithOne().HasForeignKey<ServiceRating>(r => r.BookingId).OnDelete(DeleteBehavior.Cascade);
+            rating.HasIndex(r => r.BookingId).IsUnique();
+            rating.HasIndex(r => r.CreatedAt);
+            rating.HasIndex(r => new { r.EmployeeId, r.CreatedAt });
+            rating.ToTable(t => t.HasCheckConstraint("ck_service_ratings_score", "score BETWEEN 1 AND 5"));
         });
 
         modelBuilder.Entity<ServiceSettings>(settings =>

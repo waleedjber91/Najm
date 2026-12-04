@@ -1,5 +1,7 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Najm.BuildingBlocks.Infrastructure.Jobs;
 using Najm.BuildingBlocks.Infrastructure.Persistence;
 using Najm.Modules.Bookings.Api;
 using Najm.Modules.Bookings.Application;
@@ -22,6 +24,14 @@ public static class BookingsModule
         services.AddScoped<JobService>();
         services.AddScoped<ServiceSettingsService>();
         services.AddScoped<IBookingPayments, BookingPayments>();
+        services.AddScoped<BookingNotifications>();
+        services.AddScoped<RatingService>();
+        services.AddScoped<BookingReminderJob>();
+        if (builder.Configuration.GetValue("Notifications:Reminders:Enabled", true))
+        {
+            services.AddPeriodicJob<BookingReminderJob>(TimeSpan.FromMinutes(1));
+        }
+
         return builder;
     }
 }

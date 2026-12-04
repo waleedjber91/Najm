@@ -6,6 +6,7 @@ import {
   Card,
   Group,
   Modal,
+  Rating,
   SimpleGrid,
   Stack,
   Table,
@@ -190,6 +191,29 @@ export function BookingDetailPage() {
                         <Table.Td ta="end">{formatMoney(line.price)}</Table.Td>
                       </Table.Tr>
                     ))}
+                    {b.discount > 0 && (
+                      <>
+                        <Table.Tr>
+                          <Table.Td>{t('bookings.subtotal')}</Table.Td>
+                          <Table.Td />
+                          <Table.Td ta="end">{formatMoney(b.subtotal)}</Table.Td>
+                        </Table.Tr>
+                        <Table.Tr>
+                          <Table.Td>
+                            {t('bookings.discount')}{' '}
+                            {b.couponCode && (
+                              <Badge size="xs" variant="light" color="green" ff="monospace">
+                                {b.couponCode}
+                              </Badge>
+                            )}
+                          </Table.Td>
+                          <Table.Td />
+                          <Table.Td ta="end" c="green">
+                            −{formatMoney(b.discount)}
+                          </Table.Td>
+                        </Table.Tr>
+                      </>
+                    )}
                     <Table.Tr>
                       <Table.Td fw={700}>{t('bookings.total')}</Table.Td>
                       <Table.Td />
@@ -200,6 +224,26 @@ export function BookingDetailPage() {
                   </Table.Tbody>
                 </Table>
               </Section>
+
+              {b.status === 'Completed' && (
+                <Section title={t('bookings.rating')}>
+                  {data.rating ? (
+                    <Stack gap={4}>
+                      <Group gap="xs">
+                        <Rating value={data.rating.score} readOnly />
+                        <Text size="xs" c="dimmed">
+                          {formatDateTime(data.rating.createdAt)}
+                        </Text>
+                      </Group>
+                      {data.rating.comment && <Text size="sm">{data.rating.comment}</Text>}
+                    </Stack>
+                  ) : (
+                    <Text size="sm" c="dimmed">
+                      {t('bookings.notRated')}
+                    </Text>
+                  )}
+                </Section>
+              )}
 
               <SimpleGrid cols={{ base: 1, md: 2 }}>
                 <Section title={t('bookings.statusHistory')}>

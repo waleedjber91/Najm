@@ -31,6 +31,9 @@ class S {
   String get shifts => _('الدوام', 'Shifts');
   String get account => _('حسابي', 'Account');
   String get language => _('اللغة', 'Language');
+  String get notifications => _('الإشعارات', 'Notifications');
+  String get noNotifications => _('لا توجد إشعارات', 'No notifications yet');
+  String get markAllRead => _('تعليم الكل كمقروء', 'Mark all as read');
 
   // jobs list
   String get today => _('اليوم', 'Today');

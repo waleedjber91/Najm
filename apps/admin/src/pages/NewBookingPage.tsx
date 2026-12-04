@@ -12,6 +12,7 @@ import {
   Select,
   Stack,
   Text,
+  TextInput,
   Textarea,
   Title,
 } from '@mantine/core';
@@ -31,6 +32,7 @@ import type {
   Extra,
   GeoPoint,
   Package,
+  Quote,
   ServiceArea,
 } from '../api/types';
 import { PointPicker } from '../components/AreaMap';
@@ -113,6 +115,8 @@ function BookingForm({ customer }: { customer: CustomerDetail }) {
   const [date, setDate] = useState<string | null>(businessToday());
   const [notes, setNotes] = useState('');
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [couponCode, setCouponCode] = useState('');
+  const [quote, setQuote] = useState<Quote | null>(null);
   const [items, setItems] = useState<Record<string, Item>>(() =>
     Object.fromEntries(
       customer.vehicles.map((v) => [v.id, { include: v.isDefault || customer.vehicles.length === 1, packageId: null, extraIds: [], startsAt: null }]),
@@ -122,8 +126,10 @@ function BookingForm({ customer }: { customer: CustomerDetail }) {
   const address = customer.addresses.find((a) => a.id === addressId);
   const point: GeoPoint | null =
     locationMode === 'saved' ? (address ? { latitude: address.latitude, longitude: address.longitude } : null) : pin;
-  const update = (vehicleId: string, changes: Partial<Item>) =>
+  const update = (vehicleId: string, changes: Partial<Item>) => {
     setItems((current) => ({ ...current, [vehicleId]: { ...current[vehicleId], ...changes } }));
+    setQuote(null);
+  };
   // A chosen slot belongs to one date and location; changing either means choosing again.
   const clearSlots = () =>
     setItems((current) => Object.fromEntries(Object.entries(current).map(([id, item]) => [id, { ...item, startsAt: null }])));
@@ -148,6 +154,7 @@ function BookingForm({ customer }: { customer: CustomerDetail }) {
             startsAt: items[v.id].startsAt,
           })),
           notes: notes || null,
+          couponCode: couponCode.trim() || null,
         },
         { 'Idempotency-Key': idempotencyKey },
       ),
@@ -158,6 +165,22 @@ function BookingForm({ customer }: { customer: CustomerDetail }) {
       );
     },
     onError: notifyError,
+  });
+
+  const checkCoupon = useMutation({
+    mutationFn: () =>
+      api.post<Quote>('/admin/bookings/quote', {
+        customerId: customer.id,
+        items: chosen
+          .filter((v) => items[v.id].packageId)
+          .map((v) => ({ vehicleId: v.id, packageId: items[v.id].packageId, extraIds: items[v.id].extraIds })),
+        couponCode: couponCode.trim(),
+      }),
+    onSuccess: setQuote,
+    onError: (error) => {
+      setQuote(null);
+      notifyError(error);
+    },
   });
 
   if (customer.vehicles.length === 0) {
@@ -253,6 +276,34 @@ function BookingForm({ customer }: { customer: CustomerDetail }) {
 
       <Card withBorder>
         <Textarea label={t('employees.notes')} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} maxLength={500} autosize />
+        <Group align="flex-end" mt="md">
+          <TextInput
+            label={t('bookings.coupon')}
+            description={t('bookings.couponHint')}
+            value={couponCode}
+            onChange={(e) => {
+              setCouponCode(e.currentTarget.value.toUpperCase());
+              setQuote(null);
+            }}
+            dir="ltr"
+            ff="monospace"
+            w={220}
+          />
+          <Button
+            variant="default"
+            disabled={!couponCode.trim() || !chosen.some((v) => items[v.id].packageId)}
+            loading={checkCoupon.isPending}
+            onClick={() => checkCoupon.mutate()}
+          >
+            {t('bookings.applyCoupon')}
+          </Button>
+          {quote && quote.discount > 0 && (
+            <Text c="green" fw={600}>
+              {t('bookings.couponApplied', { amount: formatMoney(quote.discount) })} · {t('bookings.total')}: {formatMoney(quote.total)}{' '}
+              {t('common.jod')}
+            </Text>
+          )}
+        </Group>
         <Group justify="flex-end" mt="md">
           <Button disabled={!ready} loading={create.isPending} onClick={() => create.mutate()}>
             {t('bookings.confirmBooking', { count: chosen.length })}

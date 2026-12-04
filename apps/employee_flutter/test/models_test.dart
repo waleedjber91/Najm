@@ -76,4 +76,38 @@ void main() {
     expect(isoDate(DateTime.utc(2026, 12, 4)), '2026-12-04');
     expect(formatMoney(7.5), '7.500');
   });
+
+  test('notifications parse with read state; removed jobs do not open', () {
+    final page = NotificationPage.fromJson({
+      'items': [
+        {
+          'id': 'n1',
+          'event': 'job.assigned',
+          'title': 'New job',
+          'body': 'K7M2Q9XA on Fri 4 Dec at 4:00 PM',
+          'bookingId': 'b1',
+          'createdAt': '2026-12-04T09:00:00Z',
+          'readAt': null,
+        },
+        {
+          'id': 'n2',
+          'event': 'job.removed',
+          'title': 'Job removed',
+          'body': 'K7M2Q9XA',
+          'bookingId': 'b1',
+          'createdAt': '2026-12-04T08:00:00Z',
+          'readAt': '2026-12-04T08:30:00Z',
+        },
+      ],
+      'total': 2,
+      'unread': 1,
+      'page': 1,
+      'pageSize': 50,
+    });
+    expect(page.unread, 1);
+    expect(page.items.first.isRead, isFalse);
+    expect(page.items.first.opensJob, isTrue);
+    expect(page.items.last.isRead, isTrue);
+    expect(page.items.last.opensJob, isFalse);
+  });
 }

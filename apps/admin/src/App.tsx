@@ -14,6 +14,8 @@ import { AvailabilityPage } from './pages/AvailabilityPage';
 import { BookingDetailPage } from './pages/BookingDetailPage';
 import { BookingsPage } from './pages/BookingsPage';
 import { CashPage } from './pages/CashPage';
+import { ContactPage } from './pages/ContactPage';
+import { CouponsPage } from './pages/CouponsPage';
 import { CustomerDetailPage, CustomersPage } from './pages/CustomersPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { EmployeeDetailPage } from './pages/EmployeeDetailPage';
@@ -22,7 +24,9 @@ import { ExtrasPage } from './pages/ExtrasPage';
 import { LoginPage } from './pages/LoginPage';
 import { LookupPage } from './pages/LookupPage';
 import { NewBookingPage } from './pages/NewBookingPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { PackagesPage } from './pages/PackagesPage';
+import { RatingsPage } from './pages/RatingsPage';
 import { SchedulingPage } from './pages/SchedulingPage';
 import { ServiceAreasPage } from './pages/ServiceAreasPage';
 import { VehicleModelsPage } from './pages/VehicleModelsPage';
@@ -70,6 +74,10 @@ const router = createBrowserRouter([
       { path: 'employees/:id', element: <EmployeeDetailPage /> },
       { path: 'availability', element: <AvailabilityPage /> },
       { path: 'scheduling', element: <SchedulingPage /> },
+      { path: 'notifications', element: <NotificationsPage /> },
+      { path: 'coupons', element: <CouponsPage /> },
+      { path: 'ratings', element: <RatingsPage /> },
+      { path: 'contact', element: <ContactPage /> },
       { path: 'catalog/packages', element: <PackagesPage /> },
       { path: 'catalog/extras', element: <ExtrasPage /> },
       {

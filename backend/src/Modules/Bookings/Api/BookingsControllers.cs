@@ -20,11 +20,52 @@ namespace Najm.Modules.Bookings.Api;
 public sealed class CustomerBookingsController(
     BookingService bookings,
     BookingQueries queries,
+    RatingService ratings,
     BookingMapper mapper,
     ICurrentUser currentUser,
     TimeProvider clock) : ApiControllerBase
 {
     private Guid CustomerId => currentUser.RequiredUserId;
+
+    /// <summary>
+    /// Prices a checkout before booking: current prices per vehicle and, with <c>couponCode</c>, the discount
+    /// (coupon errors are returned as for booking). Nothing is reserved.
+    /// </summary>
+    [HttpPost("bookings/quote")]
+    [ProducesResponseType<QuoteResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Quote(QuoteBody body, CancellationToken ct)
+    {
+        var result = await bookings.QuoteAsync(CustomerId, body.Items, body.CouponCode, ct);
+        return result.IsSuccess ? Ok(BookingMapper.ToQuote(result.Value)) : Failure(result.Error);
+    }
+
+    /// <summary>Rate a completed booking (1–5 stars, optional comment), once, within 30 days.</summary>
+    [HttpPost("me/bookings/{id:guid}/rating")]
+    [ProducesResponseType<RatingResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Rate(Guid id, RatingBody body, CancellationToken ct)
+    {
+        var result = await ratings.RateAsync(CustomerId, id, body.Score, body.Comment, ct);
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, BookingMapper.ToRating(result.Value)) : Failure(result.Error);
+    }
+
+    /// <summary>The customer's rating of the booking; <c>404 bookings.rating_not_found</c> if not rated yet.</summary>
+    [HttpGet("me/bookings/{id:guid}/rating")]
+    [ProducesResponseType<RatingResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Rating(Guid id, CancellationToken ct)
+    {
+        if (await queries.GetAsync(id, CustomerId, ct) is null)
+        {
+            return Failure(BookingErrors.NotFound);
+        }
+
+        return await ratings.GetAsync(id, ct) is { } rating ? Ok(BookingMapper.ToRating(rating)) : Failure(BookingErrors.RatingNotFound);
+    }
 
     [HttpPost("bookings")]
     [ProducesResponseType<CreateBookingResponse>(StatusCodes.Status201Created)]
@@ -36,7 +77,8 @@ public sealed class CustomerBookingsController(
     {
         var result = await bookings.CreateAsync(
             new CreateBookingsCommand(
-                CustomerId, ToLocation(body.Location), ToItems(body.Items), body.Notes, idempotencyKey, BookingActor.Customer(CustomerId)),
+                CustomerId, ToLocation(body.Location), ToItems(body.Items), body.Notes, idempotencyKey, BookingActor.Customer(CustomerId),
+                body.CouponCode),
             ct);
         if (!result.IsSuccess)
         {
@@ -121,6 +163,7 @@ public sealed class AdminBookingsController(
     BookingService bookings,
     JobService jobs,
     BookingQueries queries,
+    RatingService ratings,
     BookingMapper mapper,
     BusinessTime time,
     ICurrentUser currentUser,
@@ -181,7 +224,8 @@ public sealed class AdminBookingsController(
                 CustomerBookingsController.ToItems(body.Items),
                 body.Notes,
                 idempotencyKey,
-                Actor),
+                Actor,
+                body.CouponCode),
             ct);
         if (!result.IsSuccess)
         {
@@ -195,6 +239,17 @@ public sealed class AdminBookingsController(
         }
 
         return StatusCode(result.Value.Replayed ? StatusCodes.Status200OK : StatusCodes.Status201Created, new AdminCreateBookingResponse(result.Value.GroupId, responses));
+    }
+
+    /// <summary>Prices a checkout for a customer (same as the app's quote).</summary>
+    [HttpPost("quote")]
+    [ProducesResponseType<QuoteResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Quote(AdminQuoteBody body, CancellationToken ct)
+    {
+        var result = await bookings.QuoteAsync(body.CustomerId, body.Items, body.CouponCode, ct);
+        return result.IsSuccess ? Ok(BookingMapper.ToQuote(result.Value)) : Failure(result.Error);
     }
 
     /// <summary>Assign to a specific employee, or <c>employeeId: null</c> to choose automatically. Clears "needs attention".</summary>
@@ -236,7 +291,28 @@ public sealed class AdminBookingsController(
 
     private async Task<AdminBookingResponse> RespondAsync(Booking booking, CancellationToken ct) =>
         await mapper.ToAdminResponseAsync(
-            booking, await queries.PhotosAsync(booking.Id, ct), await bookings.CustomerCutoffAsync(ct), clock.GetUtcNow(), ct);
+            booking, await queries.PhotosAsync(booking.Id, ct), await bookings.CustomerCutoffAsync(ct), clock.GetUtcNow(), ct,
+            await ratings.GetAsync(booking.Id, ct));
+}
+
+/// <summary>Customer ratings with the average and star distribution for the period.</summary>
+[Route("api/v1/admin/ratings")]
+[Authorize(Policy = Policies.Admin)]
+[Tags("Admin: Bookings")]
+public sealed class AdminRatingsController(RatingService ratings, BookingMapper mapper) : ApiControllerBase
+{
+    /// <param name="from">First local date the rating was given (inclusive).</param>
+    /// <param name="to">Last local date (inclusive).</param>
+    /// <param name="maxScore">Only ratings at or below this score (e.g. 2 to find unhappy customers).</param>
+    [HttpGet]
+    public async Task<AdminRatingPage> List(
+        DateOnly? from, DateOnly? to, Guid? employeeId, int? maxScore, int page = 1, int pageSize = 50, CancellationToken ct = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 200);
+        var result = await ratings.ListAsync(new RatingFilter(from, to, employeeId, maxScore, page, pageSize), ct);
+        return await mapper.ToRatingPageAsync(result, page, pageSize, ct);
+    }
 }
 
 /// <summary>Rules for the employee's on-site workflow: GPS radius/accuracy, photo counts and sizes, timing.</summary>

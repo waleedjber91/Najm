@@ -25,5 +25,5 @@ internal sealed class EmployeeDirectory(NajmDbContext db) : IEmployeeDirectory
         return employee is null ? null : ToInfo(employee);
     }
 
-    private static EmployeeInfo ToInfo(Employee e) => new(e.Id, e.EmployeeCode, e.FullName, e.MobileNumber, e.IsActive);
+    private static EmployeeInfo ToInfo(Employee e) => new(e.Id, e.EmployeeCode, e.FullName, e.MobileNumber, e.IsActive, e.UserId);
 }
