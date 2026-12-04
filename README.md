@@ -11,12 +11,12 @@ Scheduled mobile car-wash platform for Amman, Jordan. The product and architectu
 backend/            ASP.NET Core modular monolith (Najm.sln)
   src/Najm.Api/       HTTP host: startup, Swagger, health checks
   src/Modules/        Business modules: Identity, Customers, Catalog, Coverage, Employees, Scheduling,
-                      Bookings, Payments
+                      Bookings, Payments, Communications (notifications, Contact Us), Promotions (coupons)
   src/BuildingBlocks/ Shared Domain / Application / Infrastructure code
   tests/              Unit and integration tests
 apps/admin/         React admin dashboard (Vite + TypeScript, Arabic/English)
 apps/employee_flutter/  Flutter employee app (jobs, visit steps, photos, cash), Arabic/English
-apps/               Flutter customer app (later phase)
+apps/customer_flutter/  Flutter customer app (booking, visit tracking, receipts, ratings), Arabic/English
 docs/               Architecture blueprint and API notes (docs/api/)
 infra/local/        Docker Compose for local PostgreSQL
 ```
@@ -97,6 +97,11 @@ API docs for app developers: [docs/api/identity.md](docs/api/identity.md) (sign-
 | `Business:Currency` | `JOD` | optional (`JOD`) |
 | `Storage:Local:RootPath` | `App_Data/files` under the API (git-ignored) | a persistent volume path |
 | `Storage:UrlSigningKey` | random per process if unset (photo links reset on restart) | **required**, ≥ 32 chars |
+| `Notifications:Push:Provider` | `Fake` (logs only) | `None` until the FCM adapter and credentials exist |
+| `Notifications:WhatsApp:Provider` / `Notifications:Sms:Provider` | `Fake` / `None` | `None` until a provider adapter exists. `Fake` is refused in Production |
+
+Notification channels, reminders, templates, coupons, ratings and Contact Us are described in
+[docs/api/notifications-promotions-ratings.md](docs/api/notifications-promotions-ratings.md).
 
 To keep sessions across local restarts, set a signing key in user secrets:
 `dotnet user-secrets set "Identity:Jwt:SigningKey" "<32+ random chars>" --project src/Najm.Api`.
@@ -105,7 +110,7 @@ Environment variables use `__` (for example `Identity__Jwt__SigningKey`). Never 
 ### Database migrations
 
 One EF Core context (`NajmDbContext`) is shared by all modules, and each module maps its tables into its own
-PostgreSQL schema (`identity`, `customers`, `catalog`, `coverage`, `bookings`, `payments`, …). Migrations live in `src/Najm.Api/Persistence/Migrations`.
+PostgreSQL schema (`identity`, `customers`, `catalog`, `coverage`, `bookings`, `payments`, `communications`, `promotions`, …). Migrations live in `src/Najm.Api/Persistence/Migrations`.
 
 ```bash
 cd backend
@@ -123,7 +128,7 @@ dotnet test
 
 Integration tests start a throwaway PostgreSQL container via Testcontainers, so Docker must be running.
 
-Admin dashboard: `npm run lint && npm run build` in `apps/admin`. Employee app: `flutter analyze && flutter test`
-in `apps/employee_flutter`.
+Admin dashboard: `npm run lint && npm run build` in `apps/admin`. Employee and customer apps: `flutter analyze && flutter test`
+in `apps/employee_flutter` and `apps/customer_flutter`.
 
-CI runs on every push/PR that touches each part: `backend.yml`, `admin.yml` and `employee-app.yml` in `.github/workflows/`.
+CI runs on every push/PR that touches each part: `backend.yml`, `admin.yml`, `employee-app.yml` and `customer-app.yml` in `.github/workflows/`.

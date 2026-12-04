@@ -1,0 +1,211 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../api/models.dart';
+
+/// App texts in Arabic (default) and English. Server errors and catalog names arrive already translated.
+class S {
+  const S(this.ar);
+
+  final bool ar;
+
+  static S of(BuildContext context) => S(Localizations.localeOf(context).languageCode == 'ar');
+
+  String _(String arabic, String english) => ar ? arabic : english;
+
+  String get appName => _('نجم', 'Najm');
+  String get tagline => _('غسيل سيارتك أينما كنت', 'Your car washed wherever you are');
+
+  // common
+  String get retry => _('إعادة المحاولة', 'Retry');
+  String get save => _('حفظ', 'Save');
+  String get cancel => _('إلغاء', 'Cancel');
+  String get delete => _('حذف', 'Delete');
+  String get edit => _('تعديل', 'Edit');
+  String get next => _('التالي', 'Next');
+  String get back => _('رجوع', 'Back');
+  String get done => _('تم', 'Done');
+  String get close => _('إغلاق', 'Close');
+  String get optional => _('اختياري', 'Optional');
+  String get required => _('مطلوب', 'Required');
+  String get jod => _('دينار', 'JOD');
+  String get minutes => _('دقيقة', 'min');
+  String get makeDefault => _('تعيين كافتراضي', 'Make default');
+  String get defaultLabel => _('افتراضي', 'Default');
+  String get confirmDelete => _('هل تريد الحذف؟', 'Delete this?');
+  String get offline => _('تعذر الاتصال بالخادم. تحقق من الإنترنت', 'Cannot reach the server. Check your connection');
+  String get somethingWrong => _('حدث خطأ غير متوقع', 'Something went wrong');
+  String get locationOff => _('فعّل خدمات الموقع للمتابعة', 'Turn on location services to continue');
+  String get locationDenied => _('اسمح للتطبيق بالوصول إلى الموقع من الإعدادات', 'Allow location access in Settings');
+
+  // sign-in
+  String get signInTitle => _('تسجيل الدخول', 'Sign in');
+  String get mobile => _('رقم الموبايل', 'Mobile number');
+  String get mobileHint => _('07XXXXXXXX', '07XXXXXXXX');
+  String get sendCode => _('إرسال الرمز عبر واتساب', 'Send code via WhatsApp');
+  String codeSentTo(String mobile) =>
+      _('أرسلنا رمز التحقق عبر واتساب إلى $mobile', 'We sent a code on WhatsApp to $mobile');
+  String get code => _('رمز التحقق', 'Verification code');
+  String get verify => _('دخول', 'Sign in');
+  String get changeNumber => _('تغيير الرقم', 'Change number');
+  String get signOut => _('تسجيل الخروج', 'Sign out');
+
+  // profile setup
+  String get welcome => _('أهلاً بك!', 'Welcome!');
+  String get welcomeHint => _('كيف نناديك؟', 'What should we call you?');
+  String get fullName => _('الاسم', 'Name');
+  String get email => _('البريد الإلكتروني', 'Email');
+  String get continueLabel => _('متابعة', 'Continue');
+  String get skip => _('تخطي', 'Skip');
+
+  // navigation
+  String get home => _('الرئيسية', 'Home');
+  String get bookings => _('حجوزاتي', 'My bookings');
+  String get notifications => _('الإشعارات', 'Notifications');
+  String get account => _('حسابي', 'Account');
+
+  // home
+  String get bookNow => _('احجز غسيل', 'Book a wash');
+  String get ourServices => _('خدماتنا', 'Our services');
+  String fromPrice(String price) => _('ابتداءً من $price دينار', 'From $price JOD');
+  String get extras => _('إضافات', 'Extras');
+  String get noServices => _('لا توجد خدمات متاحة حالياً', 'No services available right now');
+  String get nextBooking => _('حجزك القادم', 'Your next booking');
+
+  // vehicles
+  String get myVehicles => _('سياراتي', 'My cars');
+  String get addVehicle => _('إضافة سيارة', 'Add car');
+  String get editVehicle => _('تعديل السيارة', 'Edit car');
+  String get noVehicles => _('أضف سيارتك لتتمكن من الحجز', 'Add your car to start booking');
+  String get vehicleCategory => _('نوع السيارة', 'Car type');
+  String get make => _('الشركة المصنعة', 'Make');
+  String get model => _('الموديل', 'Model');
+  String get color => _('اللون', 'Color');
+  String get year => _('سنة الصنع', 'Year');
+  String get plateNumber => _('رقم اللوحة', 'Plate number');
+  String get plateHint => _('مثال: 12-34567', 'e.g. 12-34567');
+
+  // addresses
+  String get myAddresses => _('عناويني', 'My addresses');
+  String get addAddress => _('إضافة عنوان', 'Add address');
+  String get editAddress => _('تعديل العنوان', 'Edit address');
+  String get noAddresses => _('لا توجد عناوين محفوظة', 'No saved addresses');
+  String get label => _('اسم العنوان', 'Label');
+  String get labelHint => _('مثال: المنزل، العمل', 'e.g. Home, Work');
+  String get street => _('الشارع', 'Street');
+  String get building => _('رقم البناية', 'Building');
+  String get floor => _('الطابق', 'Floor');
+  String get apartment => _('الشقة', 'Apartment');
+  String get landmark => _('علامة مميزة', 'Landmark');
+  String get accessInstructions => _('تعليمات الوصول', 'Access instructions');
+  String get gateCode => _('رمز البوابة', 'Gate code');
+  String get parking => _('تفاصيل المواقف', 'Parking details');
+  String get pickOnMap => _('حدد الموقع على الخريطة', 'Set the location on the map');
+  String get moveMapHint =>
+      _('حرّك الخريطة لوضع الدبوس على مكان السيارة', 'Move the map to put the pin where the car is');
+  String get myLocation => _('موقعي الحالي', 'My location');
+  String get useThisLocation => _('استخدم هذا الموقع', 'Use this location');
+  String get checkingCoverage => _('جارٍ التحقق من التغطية…', 'Checking coverage…');
+  String covered(String area) => _('ضمن منطقة الخدمة: $area', 'We serve this area: $area');
+  String get notCovered => _('هذا الموقع خارج مناطق الخدمة حالياً', 'We don’t serve this location yet');
+  String get locationSet => _('تم تحديد الموقع', 'Location set');
+  String get changeLocation => _('تغيير الموقع', 'Change location');
+
+  // booking flow
+  String get whereStep => _('أين السيارة؟', 'Where is the car?');
+  String get whatStep => _('السيارات والخدمة', 'Cars and service');
+  String get whenStep => _('الموعد', 'Date and time');
+  String get reviewStep => _('مراجعة وتأكيد', 'Review and confirm');
+  String get savedAddresses => _('العناوين المحفوظة', 'Saved addresses');
+  String get pinLocation => _('موقع على الخريطة', 'A location on the map');
+  String get chooseCars => _('اختر السيارات', 'Choose the cars');
+  String get choosePackage => _('اختر الخدمة', 'Choose a service');
+  String get noPackagesForVehicle => _('لا توجد خدمات لهذا النوع من السيارات', 'No services for this car type');
+  String get chooseDay => _('اختر اليوم', 'Choose a day');
+  String get chooseTime => _('اختر الوقت', 'Choose a time');
+  String get noSlots =>
+      _('لا توجد مواعيد متاحة في هذا اليوم. جرّب يوماً آخر', 'No times left on this day. Try another day');
+  String get sameTimeForAll => _('نفس الوقت لجميع السيارات', 'Same time for all cars');
+  String get coupon => _('كود الخصم', 'Coupon code');
+  String get apply => _('تطبيق', 'Apply');
+  String get remove => _('إزالة', 'Remove');
+  String couponApplied(String amount) => _('تم تطبيق خصم $amount دينار', 'Discount of $amount JOD applied');
+  String get notes => _('ملاحظات للفريق', 'Notes for the team');
+  String get subtotal => _('المجموع', 'Subtotal');
+  String get discount => _('الخصم', 'Discount');
+  String get total => _('الإجمالي', 'Total');
+  String get payCash => _('الدفع نقداً عند انتهاء الخدمة', 'Pay in cash when the service is done');
+  String confirmBooking(int count) =>
+      count == 1 ? _('تأكيد الحجز', 'Confirm booking') : _('تأكيد حجز $count سيارات', 'Book $count cars');
+  String get booked => _('تم الحجز!', 'Booked!');
+  String bookedHint(String ref) =>
+      _('رقم الحجز $ref. سنرسل لك تذكيراً قبل الموعد.', 'Booking $ref. We’ll remind you before the visit.');
+  String get viewBooking => _('عرض الحجز', 'View booking');
+  String get today => _('اليوم', 'Today');
+  String get tomorrow => _('غداً', 'Tomorrow');
+
+  // bookings
+  String get upcoming => _('القادمة', 'Upcoming');
+  String get past => _('السابقة', 'Past');
+  String get noUpcoming => _('لا توجد حجوزات قادمة', 'No upcoming bookings');
+  String get noPast => _('لا توجد حجوزات سابقة', 'No past bookings');
+  String reference(String ref) => _('رقم الحجز $ref', 'Booking $ref');
+  String get paid => _('مدفوع', 'Paid');
+  String get unpaid => _('الدفع نقداً', 'Cash on completion');
+  String get progress => _('حالة الزيارة', 'Visit progress');
+  String get details => _('التفاصيل', 'Details');
+  String get location => _('الموقع', 'Location');
+  String get vehicle => _('السيارة', 'Car');
+  String get services => _('الخدمات', 'Services');
+  String get photos => _('صور قبل وبعد', 'Before and after');
+  String get before => _('قبل', 'Before');
+  String get after => _('بعد', 'After');
+  String get receipt => _('الإيصال', 'Receipt');
+  String receiptNumber(String n) => _('إيصال رقم $n', 'Receipt $n');
+  String collectedBy(String name) => _('استلمها $name', 'Collected by $name');
+  String get voided => _('ملغى', 'Voided');
+  String get cancelBooking => _('إلغاء الحجز', 'Cancel booking');
+  String get cancelConfirm => _('هل تريد إلغاء هذا الحجز؟', 'Cancel this booking?');
+  String get cancelReason => _('السبب (اختياري)', 'Reason (optional)');
+  String get keepBooking => _('إبقاء الحجز', 'Keep booking');
+  String get cancelled => _('تم إلغاء الحجز', 'Booking cancelled');
+  String get reschedule => _('تغيير الموعد', 'Reschedule');
+  String get rescheduled => _('تم تغيير الموعد', 'Booking rescheduled');
+  String changeUntil(String at) => _('يمكنك التعديل أو الإلغاء حتى $at', 'You can change or cancel until $at');
+  String get changeClosed => _('لتعديل هذا الحجز تواصل معنا', 'To change this booking, contact us');
+  String get rescheduleUnavailable =>
+      _('تعذر تغيير الموعد من التطبيق. تواصل معنا', 'This booking can’t be rescheduled in the app. Contact us');
+
+  String status(BookingStatus s) => switch (s) {
+    BookingStatus.confirmed => _('مؤكد', 'Confirmed'),
+    BookingStatus.onTheWay => _('الفريق في الطريق', 'On the way'),
+    BookingStatus.arrived => _('وصل الفريق', 'Arrived'),
+    BookingStatus.serviceStarted => _('جارٍ الغسيل', 'Washing'),
+    BookingStatus.completed => _('مكتمل', 'Completed'),
+    BookingStatus.cancelled => _('ملغى', 'Cancelled'),
+    BookingStatus.customerUnavailable => _('لم نتمكن من الوصول إليك', 'We couldn’t reach you'),
+  };
+
+  // rating
+  String get rate => _('قيّم الخدمة', 'Rate the service');
+  String get rateHint => _('كيف كانت تجربتك؟', 'How was your experience?');
+  String get comment => _('تعليق (اختياري)', 'Comment (optional)');
+  String get send => _('إرسال', 'Send');
+  String get thanksForRating => _('شكراً لتقييمك!', 'Thanks for your rating!');
+  String get yourRating => _('تقييمك', 'Your rating');
+
+  // notifications
+  String get noNotifications => _('لا توجد إشعارات', 'No notifications yet');
+  String get markAllRead => _('تعليم الكل كمقروء', 'Mark all as read');
+
+  // account
+  String get profile => _('الملف الشخصي', 'Profile');
+  String get language => _('اللغة', 'Language');
+  String get contactUs => _('تواصل معنا', 'Contact us');
+  String get call => _('اتصال', 'Call');
+  String get whatsapp => _('واتساب', 'WhatsApp');
+  String get website => _('الموقع الإلكتروني', 'Website');
+  String get address => _('العنوان', 'Address');
+  String get workingHours => _('ساعات العمل', 'Working hours');
+  String get noContact => _('سنضيف بيانات التواصل قريباً', 'Contact details coming soon');
+  String get saved => _('تم الحفظ', 'Saved');
+}
