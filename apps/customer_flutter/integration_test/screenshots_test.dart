@@ -15,6 +15,7 @@ import 'package:najm_customer/app_state.dart';
 import 'package:najm_customer/config.dart';
 import 'package:najm_customer/format.dart';
 import 'package:najm_customer/main.dart';
+import 'package:najm_customer/screens/home/bookings_tab.dart';
 
 const _shots = String.fromEnvironment('SHOTS', defaultValue: 'gallery');
 const _theme = String.fromEnvironment('THEME', defaultValue: 'light');
@@ -205,6 +206,65 @@ Future<void> checkout() async {
   }
 }
 
+Future<void> screens() async {
+  final list = find.byType(Scrollable);
+  for (final code in ['ar', 'en']) {
+    await language(code);
+    // Bookings
+    await tab(1);
+    await shot('bookings-$code');
+    // Details and reschedule
+    await tap(find.byType(BookingCard), ms: 3000);
+    await shot('details-$code');
+    await tester.drag(list.first, const Offset(0, -900));
+    await shot('details-$code-2');
+    if (_theme == 'light') {
+      await tester.drag(list.first, const Offset(0, -900));
+      await shot('details-$code-3');
+      final reschedule = find.byKey(const Key('reschedule'));
+      if (reschedule.evaluate().isNotEmpty) {
+        await tap(reschedule, ms: 3000);
+        for (var d = 1; d < 7 && keyStartingWith('slot-').evaluate().isEmpty; d++) {
+          await tap(find.byKey(Key('day-$d')), ms: 2000);
+        }
+        if (keyStartingWith('slot-').evaluate().isNotEmpty) await tap(keyStartingWith('slot-'), ms: 800);
+        await shot('reschedule-$code');
+        await back();
+      }
+    }
+    await back();
+    if (_theme == 'dark') continue;
+    await tap(find.byType(SegmentedButton<bool>), ms: 300);
+    await tap(find.text(code == 'ar' ? 'السابقة' : 'Past'), ms: 2500);
+    await shot('bookings-past-$code');
+    await tap(find.text(code == 'ar' ? 'القادمة' : 'Upcoming'), ms: 1500);
+    // Notifications
+    await tab(2);
+    await shot('notifications-$code');
+    // Account and its screens
+    await tab(3);
+    await shot('account-$code');
+    await tap(find.text(code == 'ar' ? 'سياراتي' : 'My cars'), ms: 2500);
+    await shot('vehicles-$code');
+    await tap(find.text('12-34567'), ms: 3000);
+    await shot('vehicle-form-$code');
+    await back();
+    await back();
+    await tap(find.text(code == 'ar' ? 'عناويني' : 'My addresses'), ms: 2500);
+    await shot('addresses-$code');
+    await tap(find.byType(FloatingActionButton), ms: 2500);
+    await shot('address-form-$code');
+    await tap(find.byKey(const Key('pickOnMap')), ms: 9000);
+    await shot('map-picker-$code');
+    await back();
+    await back();
+    await back();
+    await tap(find.text(code == 'ar' ? 'تواصل معنا' : 'Contact us'), ms: 2500);
+    await shot('contact-$code');
+    await back();
+  }
+}
+
 Future<void> home() async {
   for (final code in ['ar', 'en']) {
     await language(code);
@@ -266,6 +326,7 @@ void main() {
     await ensureData();
     if (groups.contains('home')) await home();
     if (groups.contains('checkout')) await checkout();
+    if (groups.contains('screens')) await screens();
     if (groups.contains('gallery')) await gallery();
   }, timeout: const Timeout(Duration(minutes: 15)));
 }
