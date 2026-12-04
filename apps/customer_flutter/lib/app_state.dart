@@ -7,8 +7,11 @@ import 'api/branding.dart';
 /// Signed-in state and language, shared by the whole app.
 class AppState extends ChangeNotifier {
   AppState(this.api) {
+    // The session expired or was revoked: continue as a guest and say so once.
     api.onSignedOut = () {
       _signedIn = false;
+      _needsProfile = false;
+      _expiries++;
       notifyListeners();
     };
   }
@@ -22,6 +25,15 @@ class AppState extends ChangeNotifier {
   Locale _locale = const Locale('ar');
 
   bool get ready => _ready;
+
+  bool _welcomeSeen = false;
+  int _expiries = 0;
+
+  /// The first-launch welcome was shown (remembered on the device).
+  bool get welcomeSeen => _welcomeSeen;
+
+  /// How many times the session ended by itself; the shell shows a message when it goes up.
+  int get expiries => _expiries;
   bool get signedIn => _signedIn;
 
   /// A brand-new account: ask for the customer's name once after sign-in.
@@ -45,6 +57,7 @@ class AppState extends ChangeNotifier {
       final language = await _prefs.read(key: 'language');
       if (language == 'en') _locale = const Locale('en');
       _languageChosen = language != null;
+      _welcomeSeen = await _prefs.read(key: 'welcomeSeen') == '1';
     }
     api.language = _locale.languageCode;
     await api.restore();
@@ -77,6 +90,13 @@ class AppState extends ChangeNotifier {
     if (_signedIn) await _syncLanguage();
   }
 
+  /// Ends the first-launch welcome for good.
+  Future<void> finishWelcome() async {
+    _welcomeSeen = true;
+    notifyListeners();
+    if (_persist) await _prefs.write(key: 'welcomeSeen', value: '1');
+  }
+
   void signedInNow({bool isNewUser = false}) {
     _signedIn = true;
     _needsProfile = isNewUser;
@@ -98,9 +118,11 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Back to browsing as a guest.
   Future<void> signOut() async {
     await api.signOut();
     _signedIn = false;
+    _needsProfile = false;
     notifyListeners();
   }
 }

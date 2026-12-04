@@ -101,8 +101,16 @@ class _SignInScreenState extends State<SignInScreen> {
       title: AppScope.of(context).appName,
       subtitle: s.tagline,
       trailing: (foreground) => LanguageSwitch(pill: true, foreground: foreground),
-      leading: _codeSent
-          ? (foreground) => IconButton(
+      leading: !_codeSent
+          ? (Navigator.of(context).canPop()
+                ? (foreground) => IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    color: foreground,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(false),
+                  )
+                : null)
+          : (foreground) => IconButton(
               tooltip: s.changeNumber,
               color: foreground,
               icon: Icon(Icons.adaptive.arrow_back),
@@ -111,8 +119,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   : () => setState(() {
                       _codeSent = false;
                     }),
-            )
-          : null,
+            ),
       child: AnimatedSwitcher(
         duration: Motion.of(context, Motion.medium),
         switchInCurve: Motion.curve,

@@ -10,6 +10,7 @@ import 'package:najm_customer/api/models.dart';
 import 'package:najm_customer/api/token_store.dart';
 import 'package:najm_customer/app_state.dart';
 import 'package:najm_customer/main.dart';
+import 'package:najm_customer/screens/sign_in_screen.dart';
 import 'package:najm_customer/widgets/map.dart';
 
 import 'fake_server.dart';
@@ -62,7 +63,11 @@ void main() {
     await tester.pumpWidget(NajmCustomerApp(state: state));
     await tester.pumpAndSettle();
 
-    expect(Directionality.of(tester.element(find.text('تسجيل الدخول'))), TextDirection.rtl);
+    // First launch: the welcome, then sign in from it.
+    expect(find.text('نأتي إلى سيارتك'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('welcomeSignIn')));
+    await tester.pumpAndSettle();
+    expect(Directionality.of(tester.element(find.byType(SignInScreen))), TextDirection.rtl);
     await tester.enterText(find.byKey(const Key('mobile')), '0795550001');
     await tapText(tester, 'إرسال الرمز عبر واتساب');
     await tester.enterText(find.byKey(const Key('code')), '123456');
@@ -169,7 +174,7 @@ void main() {
     expect(state.locale.languageCode, 'en');
     expect(state.appName, 'Shine');
     expect(state.branding.primaryColor, const Color(0xFF12AB34));
-    expect(find.text('Shine'), findsOneWidget); // the logo is decorative next to the name
+    expect(find.text('Shine'), findsOneWidget); // the welcome shows the name next to the decorative logo
     await state.setLanguage('ar');
     expect(state.appName, 'لمعة');
   });

@@ -302,6 +302,38 @@ class S {
   String get noContact => _('سنضيف بيانات التواصل قريباً', 'Contact details coming soon');
   String get saved => _('تم الحفظ', 'Saved');
 
+  // guests
+  String get chooseLanguage => _('اختر لغتك', 'Choose your language');
+  String get browseServices => _('تصفّح الخدمات', 'Browse services');
+  String get slideComeTitle => _('نأتي إلى سيارتك', 'We come to your car');
+  String get slideComeBody => _(
+    'في البيت أو العمل، اختر المكان والوقت ونحن نصل إليك',
+    'At home or at work: pick the place and time and we come to you',
+  );
+  String get slideCashTitle => _('ادفع بعد الخدمة', 'Pay after the service');
+  String get slideCashBody => _(
+    'لا دفع مسبق. ادفع نقداً للفريق بعد أن ترى النتيجة',
+    'Nothing to pay upfront. Pay the team in cash once you see the result',
+  );
+  String get slideTeamTitle => _('فريق مدرّب', 'A trained team');
+  String get slideTeamBody => _(
+    'فريقنا يعتني بسيارتك بمنتجات آمنة، ويرسل لك صور قبل وبعد',
+    'Our team cares for your car with safe products and sends before and after photos',
+  );
+  String get signInToBook => _('سجّل الدخول لتحجز وتتابع غسيلاتك', 'Sign in to book and track your washes');
+  String get checkCoverage => _('هل نخدم منطقتك؟', 'Do we serve your area?');
+  String get checkCoverageHint => _('ضع الدبوس على الخريطة لتعرف', 'Drop a pin on the map to find out');
+  String get bookThisPackage => _('احجز هذه الباقة', 'Book this package');
+  String get whatsIncluded => _('ماذا تشمل؟', 'What’s included');
+  String get yourCarType => _('نوع سيارتك', 'Your car type');
+  String get notForThisCar => _('غير متوفرة لهذا النوع من السيارات', 'Not available for this car type');
+  String get sessionExpired =>
+      _('انتهت جلستك. سجّل الدخول مرة أخرى للحجز', 'You were signed out. Sign in again to book');
+  String get guestAccountTitle => _('سجّل الدخول إلى حسابك', 'Sign in to your account');
+  String get guestAccountHint =>
+      _('لحجز الغسيل ومتابعة زياراتك وإيصالاتك', 'To book washes and follow your visits and receipts');
+  String get signIn => _('تسجيل الدخول', 'Sign in');
+
   // design system
   String get bookThis => _('احجز', 'Book');
   String get from => _('ابتداءً من', 'From');

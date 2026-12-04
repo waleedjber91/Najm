@@ -7,13 +7,24 @@ import '../../l10n/strings.dart';
 import '../../widgets/brand_logo.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/ui/ui.dart';
+import '../package_details_screen.dart';
 import 'booking_changes.dart';
 
 /// Home: greeting, the "Book a wash" hero, the next visit, the services and why customers choose us.
 class HomeTab extends StatefulWidget {
-  const HomeTab({super.key, required this.changes, required this.onBook, required this.onOpen});
+  const HomeTab({
+    super.key,
+    this.guest = false,
+    required this.changes,
+    required this.onBook,
+    required this.onDetails,
+    required this.onOpen,
+  });
 
+  /// Signed out: no name, no bookings (nothing under /me is called), and a sign-in banner instead.
+  final bool guest;
   final BookingChanges changes;
+  final Future<void> Function(ServicePackage package) onDetails;
   final Future<void> Function([String? packageId]) onBook;
   final Future<void> Function(String bookingId) onOpen;
 
@@ -44,22 +55,28 @@ class _HomeTabState extends State<HomeTab> {
     // Reload on language change too (names come translated from the server).
     final api = AppScope.of(context).api;
     _packages = api.packages();
+    if (widget.guest) return;
     _upcoming ??= api.bookings();
     _me ??= api.me();
   }
 
-  void _reloadBookings() => setState(() {
-    _upcoming = AppScope.of(context).api.bookings();
-  });
+  void _reloadBookings() {
+    if (widget.guest) return;
+    setState(() {
+      _upcoming = AppScope.of(context).api.bookings();
+    });
+  }
 
   Future<void> _refresh() async {
     final api = AppScope.of(context).api;
     setState(() {
       _packages = api.packages();
-      _upcoming = api.bookings();
-      _me = api.me();
+      if (!widget.guest) {
+        _upcoming = api.bookings();
+        _me = api.me();
+      }
     });
-    await Future.wait([_packages!, _upcoming!]).then((_) {}, onError: (_) {});
+    await Future.wait([_packages!, ?_upcoming]).then((_) {}, onError: (_) {});
   }
 
   @override
@@ -73,12 +90,21 @@ class _HomeTabState extends State<HomeTab> {
             SliverSafeArea(
               bottom: false,
               sliver: SliverToBoxAdapter(
-                child: FutureBuilder(
-                  future: _me,
-                  builder: (context, me) => _Greeting(name: me.data?.fullName),
-                ),
+                child: widget.guest
+                    ? const _Greeting(name: null)
+                    : FutureBuilder(
+                        future: _me,
+                        builder: (context, me) => _Greeting(name: me.data?.fullName),
+                      ),
               ),
             ),
+            if (widget.guest)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.gutter, 0, Space.gutter, Space.s),
+                  child: _SignInBanner(onTap: () => widget.onBook()),
+                ),
+              ),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(Space.gutter, Space.s, Space.gutter, 0),
@@ -122,11 +148,18 @@ class _HomeTabState extends State<HomeTab> {
                       SkeletonList(count: 2, horizontal: true, itemHeight: packageCarouselHeight(context)),
                     ],
                   ),
-                  builder: (packages) => _Services(packages: packages, onBook: widget.onBook),
+                  builder: (packages) => _Services(packages: packages, onDetails: widget.onDetails),
                 ),
               ),
             ),
             const SliverToBoxAdapter(child: WhyUs()),
+            if (widget.guest)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(Space.gutter, Space.section, Space.gutter, 0),
+                  child: CoverageCheckCard(),
+                ),
+              ),
             const SliverToBoxAdapter(child: SizedBox(height: Space.xl)),
           ],
         ),
@@ -179,6 +212,48 @@ class _Greeting extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Slim gold banner for guests: booking and tracking need an account.
+class _SignInBanner extends StatelessWidget {
+  const _SignInBanner({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      label: s.signInToBook,
+      excludeSemantics: true,
+      child: SurfaceCard(
+        key: const Key('signInBanner'),
+        onTap: onTap,
+        color: context.colors.secondaryContainer,
+        padding: const EdgeInsets.symmetric(horizontal: Space.l, vertical: Space.m),
+        child: Row(
+          children: [
+            Icon(Icons.login, color: context.colors.onSecondaryContainer),
+            const SizedBox(width: Space.m),
+            Expanded(
+              child: Text(
+                s.signInToBook,
+                style: context.text.titleSmall!.copyWith(color: context.colors.onSecondaryContainer),
+              ),
+            ),
+            const SizedBox(width: Space.s),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: Space.m, vertical: Space.xs),
+              decoration: BoxDecoration(color: palette.gold, borderRadius: BorderRadius.circular(40)),
+              child: Text(s.signIn, style: context.text.labelMedium!.copyWith(color: palette.onGold)),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -308,10 +383,10 @@ class TrackingCard extends StatelessWidget {
 }
 
 class _Services extends StatelessWidget {
-  const _Services({required this.packages, required this.onBook});
+  const _Services({required this.packages, required this.onDetails});
 
   final List<ServicePackage> packages;
-  final Future<void> Function([String? packageId]) onBook;
+  final Future<void> Function(ServicePackage package) onDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -334,7 +409,7 @@ class _Services extends StatelessWidget {
             itemBuilder: (context, i) => PackageCard(
               package: featured[i],
               width: packages.length == 1 ? MediaQuery.sizeOf(context).width - Space.gutter * 2 : 280,
-              onTap: () => onBook(featured[i].id),
+              onTap: () => onDetails(featured[i]),
             ),
           ),
         ),
@@ -348,7 +423,7 @@ class _Services extends StatelessWidget {
                 for (final p in packages)
                   Padding(
                     padding: const EdgeInsets.only(bottom: Space.m),
-                    child: ServiceRow(package: p, onTap: () => onBook(p.id)),
+                    child: ServiceRow(package: p, onTap: () => onDetails(p)),
                   ),
               ],
             ),

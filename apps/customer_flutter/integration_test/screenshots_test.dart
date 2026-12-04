@@ -4,6 +4,7 @@
 //     --target=integration_test/screenshots_test.dart --dart-define=SHOTS=gallery,home
 //
 // Files go to docs/ui/customer/. Signs in with the development OTP (123456) as a test customer.
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -16,6 +17,9 @@ import 'package:najm_customer/config.dart';
 import 'package:najm_customer/format.dart';
 import 'package:najm_customer/main.dart';
 import 'package:najm_customer/screens/home/bookings_tab.dart';
+import 'package:najm_customer/screens/home_screen.dart';
+import 'package:najm_customer/screens/sign_in_flow.dart';
+import 'package:najm_customer/widgets/ui/package_card.dart';
 
 const _shots = String.fromEnvironment('SHOTS', defaultValue: 'gallery');
 const _theme = String.fromEnvironment('THEME', defaultValue: 'light');
@@ -56,6 +60,16 @@ Future<void> language(String code) async {
   await wait(1500);
 }
 
+/// Opens the sign-in over the guest Home (as tapping "Sign in" does).
+Future<void> openSignIn() async {
+  if (!state.welcomeSeen) {
+    await state.finishWelcome();
+    await wait();
+  }
+  requireSignIn(tester.element(find.byType(HomeScreen)));
+  await wait();
+}
+
 Future<void> signIn() async {
   // Always the test customer, so no real account appears in the screenshots.
   if (state.signedIn && state.api.session?.mobile != '+962${_mobile.substring(1)}') {
@@ -63,6 +77,7 @@ Future<void> signIn() async {
     await wait(1500);
   }
   if (state.signedIn) return;
+  await openSignIn();
   final mobile = find.byKey(const Key('mobile'));
   if (mobile.evaluate().isEmpty) return;
   await tester.enterText(mobile, _mobile);
@@ -85,6 +100,7 @@ Future<void> signInShots() async {
     await state.signOut();
     await wait(1500);
   }
+  await openSignIn();
   for (final code in ['ar', 'en']) {
     await language(code);
     await shot('signin-$code');
@@ -105,6 +121,32 @@ Future<void> signInShots() async {
   await wait();
   await state.signOut();
   await wait(1500);
+  await language('ar');
+}
+
+/// First launch and browsing without an account: welcome, guest Home, a package's page, guest Account.
+Future<void> guestShots() async {
+  for (final code in ['ar', 'en']) {
+    await tap(find.byKey(Key('language-$code')));
+    await shot('welcome-$code');
+  }
+  await tester.drag(find.byType(PageView), const Offset(-400, 0));
+  await wait();
+  await shot('welcome-en-2');
+  await tap(find.byKey(const Key('browse')), ms: 3000);
+  for (final code in ['ar', 'en']) {
+    await language(code);
+    await tab(0);
+    await shot('home-guest-$code');
+    await tap(find.byType(PackageCard), ms: 2500);
+    await shot('package-$code');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await shot('package-$code-2');
+    await back();
+    await tab(1);
+    await shot('account-guest-$code');
+    await tab(0);
+  }
   await language('ar');
 }
 
@@ -316,11 +358,17 @@ void main() {
   testWidgets('screenshots', (t) async {
     tester = t;
     await initializeDateFormatting();
+    final groups = _shots.split(',');
+    if (groups.contains('guest')) {
+      // As on a first launch: signed out and the welcome not seen yet.
+      await const FlutterSecureStorage().delete(key: 'welcomeSeen');
+      await SecureTokenStore().clear();
+    }
     state = AppState(ApiClient(baseUrl: AppConfig.apiBaseUrl, tokens: SecureTokenStore()));
     await tester.pumpWidget(NajmCustomerApp(state: state));
     await state.load();
     await wait(2500);
-    final groups = _shots.split(',');
+    if (groups.contains('guest')) await guestShots();
     if (groups.contains('signin')) await signInShots();
     await signIn();
     await ensureData();

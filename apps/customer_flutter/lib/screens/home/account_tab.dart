@@ -11,11 +11,15 @@ import '../../widgets/ui/ui.dart';
 import '../addresses_screen.dart';
 import '../contact_screen.dart';
 import '../gallery_screen.dart';
+import '../sign_in_flow.dart';
 import '../vehicles_screen.dart';
 
 /// Profile, the customer's cars and places, settings and sign-out.
+/// For a guest: a sign-in card, language, Contact Us and the version, without anything under /me.
 class AccountTab extends StatefulWidget {
-  const AccountTab({super.key});
+  const AccountTab({super.key, this.guest = false});
+
+  final bool guest;
 
   @override
   State<AccountTab> createState() => _AccountTabState();
@@ -27,7 +31,7 @@ class _AccountTabState extends State<AccountTab> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _me ??= AppScope.of(context).api.me();
+    if (!widget.guest) _me ??= AppScope.of(context).api.me();
   }
 
   Future<void> _editProfile(Profile me) async {
@@ -84,6 +88,23 @@ class _AccountTabState extends State<AccountTab> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final state = AppScope.of(context);
+    final settings = SettingsGroup(
+      title: s.settingsAndHelp,
+      children: [
+        SettingsRow(icon: Icons.translate, title: s.language, trailing: const LanguageSwitch()),
+        SettingsRow(icon: Icons.support_agent, title: s.contactUs, onTap: () => _push(const ContactScreen())),
+      ],
+    );
+    final version = VersionText(onLongPress: kDebugMode ? () => _push(const GalleryScreen()) : null);
+    if (widget.guest) {
+      return Scaffold(
+        appBar: AppBar(title: Text(s.account)),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(Space.gutter, Space.s, Space.gutter, Space.xl),
+          children: [const _GuestCard(), settings, version],
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(s.account)),
       body: ListView(
@@ -111,18 +132,62 @@ class _AccountTabState extends State<AccountTab> {
               ),
             ],
           ),
-          SettingsGroup(
-            title: s.settingsAndHelp,
-            children: [
-              SettingsRow(icon: Icons.translate, title: s.language, trailing: const LanguageSwitch()),
-              SettingsRow(icon: Icons.support_agent, title: s.contactUs, onTap: () => _push(const ContactScreen())),
-            ],
-          ),
+          settings,
           const SizedBox(height: Space.l),
           SettingsGroup(
             children: [SettingsRow(icon: Icons.logout, title: s.signOut, destructive: true, onTap: state.signOut)],
           ),
-          VersionText(onLongPress: kDebugMode ? () => _push(const GalleryScreen()) : null),
+          version,
+        ],
+      ),
+    );
+  }
+}
+
+/// The guest's account card: why to sign in, and the button.
+class _GuestCard extends StatelessWidget {
+  const _GuestCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final palette = context.palette;
+    return SurfaceCard(
+      gradient: palette.hero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(color: palette.gold, shape: BoxShape.circle),
+                child: Icon(Icons.person_outline, color: palette.onGold),
+              ),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.guestAccountTitle, style: context.text.titleLarge!.copyWith(color: Colors.white)),
+                    Text(
+                      s.guestAccountHint,
+                      style: context.text.bodyMedium!.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.l),
+          PrimaryButton(
+            key: const Key('accountSignIn'),
+            label: s.signIn,
+            icon: Icons.login,
+            tone: ButtonTone.gold,
+            onPressed: () => requireSignIn(context),
+          ),
         ],
       ),
     );
