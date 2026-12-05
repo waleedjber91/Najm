@@ -17,7 +17,12 @@ internal sealed class CatalogModelConfiguration : IModuleModelConfiguration
     {
         modelBuilder.Entity<ServiceCategory>(e => ConfigureLookup(e, "service_categories"));
         modelBuilder.Entity<VehicleCategory>(e => ConfigureLookup(e, "vehicle_categories"));
-        modelBuilder.Entity<VehicleMake>(e => ConfigureLookup(e, "vehicle_makes"));
+        modelBuilder.Entity<VehicleMake>(e =>
+        {
+            ConfigureLookup(e, "vehicle_makes");
+            e.Property(m => m.LogoKey).HasMaxLength(VehicleMake.MaxLogoKeyLength);
+            e.Ignore(m => m.LogoUrl);
+        });
         modelBuilder.Entity<VehicleColor>(e => ConfigureLookup(e, "vehicle_colors"));
         modelBuilder.Entity<VehicleModel>(e =>
         {

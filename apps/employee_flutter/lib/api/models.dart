@@ -97,6 +97,7 @@ class JobSummary {
     required this.latitude,
     required this.longitude,
     required this.needsAttention,
+    this.makeId,
   });
 
   final String id;
@@ -106,6 +107,9 @@ class JobSummary {
   final JobStatus status;
   final bool isPaid;
   final double amountDue;
+
+  /// For the car's make logo; null on bookings made before the server kept it.
+  final String? makeId;
   final String plateNumber;
   final String vehicle;
   final String package;
@@ -131,6 +135,7 @@ class JobSummary {
         latitude: (j['latitude'] as num).toDouble(),
         longitude: (j['longitude'] as num).toDouble(),
         needsAttention: j['needsAttention'] as bool? ?? false,
+        makeId: j['makeId'] as String?,
       );
 }
 
@@ -275,6 +280,7 @@ class Job {
 
   String get vehicleTitle => [vehicle['make'], vehicle['model'], vehicle['color']].whereType<String>().join(' · ');
   String get plateNumber => vehicle['plateNumber'] as String;
+  String? get makeId => vehicle['makeId'] as String?;
 
   List<Photo> photosOf(PhotoKind kind) => photos.where((p) => p.kind == kind).toList();
 

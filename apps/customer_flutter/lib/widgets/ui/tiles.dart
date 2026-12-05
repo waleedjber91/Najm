@@ -1,6 +1,8 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/models.dart';
+import '../../app_state.dart';
 import '../../design/tokens.dart';
 import '../../l10n/strings.dart';
 
@@ -77,6 +79,42 @@ class IconBadge extends StatelessWidget {
   }
 }
 
+/// The car's make logo (set in the admin portal) on a white tile, or a car icon when there is none.
+class MakeLogo extends StatelessWidget {
+  const MakeLogo({super.key, required this.makeId, this.size = 44});
+
+  final String? makeId;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = AppScope.of(context).makeLogo(makeId);
+    final fallback = IconBadge(icon: Icons.directions_car_filled_outlined, size: size);
+    if (url == null) return fallback;
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        padding: EdgeInsets.all(size * 0.12),
+        decoration: BoxDecoration(
+          // Logos are drawn for light backgrounds, so the tile stays white in dark mode too.
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(size <= 28 ? 6 : Radii.small),
+          border: Border.all(color: context.palette.border),
+        ),
+        child: CachedNetworkImage(
+          imageUrl: url,
+          fit: BoxFit.contain,
+          fadeInDuration: Motion.of(context, Motion.fast),
+          placeholder: (_, _) => const SizedBox.shrink(),
+          errorWidget: (_, _, _) =>
+              Icon(Icons.directions_car_filled_outlined, size: size * 0.6, color: NajmColors.textMuted),
+        ),
+      ),
+    );
+  }
+}
+
 /// A car: make and model, year, a plate box, the car type and a default badge.
 class VehicleTile extends StatelessWidget {
   const VehicleTile({super.key, required this.vehicle, this.trailing, this.showDefault = true});
@@ -91,7 +129,7 @@ class VehicleTile extends StatelessWidget {
     final v = vehicle;
     return Row(
       children: [
-        const IconBadge(icon: Icons.directions_car_filled_outlined),
+        MakeLogo(makeId: v.make.id),
         const SizedBox(width: Space.m),
         Expanded(
           child: Column(

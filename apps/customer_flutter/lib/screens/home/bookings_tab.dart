@@ -51,7 +51,14 @@ class BookingCard extends StatelessWidget {
                       runSpacing: Space.xs,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(b.vehicle, style: context.text.bodySmall),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            MakeLogo(makeId: b.makeId, size: 22),
+                            const SizedBox(width: Space.xs + 2),
+                            Flexible(child: Text(b.vehicle, style: context.text.bodySmall)),
+                          ],
+                        ),
                         PlateBox(b.plateNumber, dense: true),
                       ],
                     ),

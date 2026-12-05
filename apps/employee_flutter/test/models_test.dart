@@ -12,7 +12,7 @@ Map<String, dynamic> jobJson({String status = 'Arrived', Map<String, dynamic>? c
         'startsAt': '2026-12-04T16:00:00+03:00',
         'endsAt': '2026-12-04T16:45:00+03:00',
         'totalPrice': 7.5,
-        'vehicle': {'plateNumber': '12-34567', 'make': 'Toyota', 'model': 'Corolla', 'color': 'White'},
+        'vehicle': {'plateNumber': '12-34567', 'make': 'Toyota', 'model': 'Corolla', 'color': 'White', 'makeId': 'm1'},
         'location': {
           'latitude': 31.95,
           'longitude': 35.875,
@@ -52,6 +52,7 @@ void main() {
     expect(job.status.canCollectCash, isTrue);
     expect(job.isPaid, isFalse);
     expect(job.vehicleTitle, 'Toyota · Corolla · White');
+    expect(job.makeId, 'm1');
     expect(job.photosOf(PhotoKind.before).single.id, 'f1');
     expect(job.arrival!.distanceMeters, 22.4);
     expect(job.customerMobile, '+962791230001');

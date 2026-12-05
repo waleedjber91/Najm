@@ -1,4 +1,5 @@
 using Najm.BuildingBlocks.Domain;
+using Najm.Modules.Catalog.Domain;
 
 namespace Najm.Modules.Catalog.Application;
 
@@ -67,6 +68,14 @@ public static class CatalogErrors
     public static readonly Error VehicleCategoryInvalid = new(
         "catalog.vehicle_category_invalid", ErrorType.Validation,
         new("Select a valid vehicle category.", "اختر فئة مركبة صحيحة."));
+
+    public static readonly Error LogoInvalid = new(
+        "catalog.logo_invalid", ErrorType.Validation,
+        new("The logo must be a PNG, JPEG or WebP picture.", "يجب أن يكون الشعار صورة بصيغة PNG أو JPEG أو WebP."));
+
+    public static readonly Error LogoTooLarge = new(
+        "catalog.logo_too_large", ErrorType.Validation,
+        new($"The logo can be up to {VehicleMakeLogos.MaxBytes / 1024} KB.", $"يمكن أن يصل حجم الشعار إلى {VehicleMakeLogos.MaxBytes / 1024} كيلوبايت."));
 
     public static readonly Error VehicleColorInvalid = new(
         "catalog.vehicle_color_invalid", ErrorType.Validation,

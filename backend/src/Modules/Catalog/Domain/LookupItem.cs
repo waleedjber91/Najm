@@ -33,6 +33,8 @@ public abstract class LookupItem
         Apply(fields, now);
     }
 
+    protected void Touch(DateTimeOffset now) => UpdatedAt = now;
+
     public void Apply(LookupFields fields, DateTimeOffset now)
     {
         NameEn = fields.NameEn;
@@ -77,7 +79,21 @@ public sealed class VehicleCategory : LookupItem, ICreatableLookup<VehicleCatego
 
 public sealed class VehicleMake : LookupItem, ICreatableLookup<VehicleMake>
 {
+    public const int MaxLogoKeyLength = 200;
+
     private VehicleMake() { }
+
+    /// <summary>Storage key of the brand logo shown next to the customer's car (null = none).</summary>
+    public string? LogoKey { get; private set; }
+
+    /// <summary>Public, cacheable URL path of the logo. Each upload gets a new key, so the URL changes with the picture.</summary>
+    public string? LogoUrl => VehicleMakeLogos.UrlFor(LogoKey);
+
+    public void SetLogo(string? key, DateTimeOffset now)
+    {
+        LogoKey = key;
+        Touch(now);
+    }
 
     public static VehicleMake Create(LookupFields fields, DateTimeOffset now)
     {

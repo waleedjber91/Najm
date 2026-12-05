@@ -26,6 +26,8 @@ export interface Lookup extends Bilingual {
   id: Guid;
   sortOrder: number;
   isActive: boolean;
+  /** Vehicle makes only: path of the uploaded logo on the API, or null. */
+  logoUrl?: string | null;
 }
 
 export interface LookupBody {

@@ -36,8 +36,9 @@ public sealed record AssignBody(Guid? EmployeeId, string? Reason);
 
 // ---- responses ----
 
+/// <summary><c>makeId</c> matches <c>/catalog/vehicle-makes</c> (for the make's logo); null for bookings made before it was kept.</summary>
 public sealed record BookingVehicleResponse(
-    Guid Id, string PlateNumber, int Year, string Category, string Make, string Model, string Color);
+    Guid Id, string PlateNumber, int Year, string Category, string Make, string Model, string Color, Guid? MakeId);
 
 public sealed record BookingLocationResponse(
     double Latitude,
@@ -203,7 +204,8 @@ public sealed record EmployeeJobListItem(
     string? Address,
     double Latitude,
     double Longitude,
-    bool NeedsAttention);
+    bool NeedsAttention,
+    Guid? MakeId);
 
 /// <param name="Customer">Null until the contact window opens (see service settings) and after the job ends.</param>
 /// <param name="CanSetOffFrom">Earliest time "On the way" is accepted.</param>
@@ -256,7 +258,7 @@ public sealed class BookingMapper(
             time.ToLocal(b.EndsAt),
             b.DurationMinutes,
             b.TotalPrice,
-            new BookingVehicleResponse(v.VehicleId, v.PlateNumber, v.Year, L(v.Category), L(v.Make), L(v.Model), L(v.Color)),
+            new BookingVehicleResponse(v.VehicleId, v.PlateNumber, v.Year, L(v.Category), L(v.Make), L(v.Model), L(v.Color), v.MakeId),
             new BookingLocationResponse(
                 b.Latitude, b.Longitude, b.ServiceAreaId, L(b.ServiceAreaName), l.AddressId, l.Label, l.Street,
                 l.BuildingNumber, l.Floor, l.Apartment, l.Landmark, l.AccessInstructions, l.GateCode, l.ParkingDetails, l.Notes),
@@ -307,7 +309,8 @@ public sealed class BookingMapper(
             : null,
         b.Latitude,
         b.Longitude,
-        b.NeedsAttention);
+        b.NeedsAttention,
+        b.Vehicle.MakeId);
 
     public async Task<EmployeeJobResponse> ToEmployeeJobAsync(
         Booking b, IReadOnlyList<BookingPhoto> photos, ServiceSettings settings, TimeSpan cutoff, DateTimeOffset now, CancellationToken ct)

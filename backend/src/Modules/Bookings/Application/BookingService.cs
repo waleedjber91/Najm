@@ -168,7 +168,7 @@ public sealed class BookingService(
                 command.CustomerId,
                 new VehicleSnapshot(
                     vehicle.Id, vehicle.VehicleCategoryId, vehicle.PlateNumber, vehicle.Year,
-                    vehicle.Category, vehicle.Make, vehicle.Model, vehicle.Color),
+                    vehicle.Category, vehicle.Make, vehicle.Model, vehicle.Color, vehicle.MakeId),
                 (area.ServiceAreaId, area.Name),
                 latitude,
                 longitude,

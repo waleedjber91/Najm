@@ -47,7 +47,23 @@ class AppState extends ChangeNotifier {
     _signedIn = api.session != null;
     _ready = true;
     notifyListeners();
-    await loadBranding();
+    await Future.wait([loadBranding(), loadMakeLogos()]);
+  }
+
+  Map<String, String> _makeLogos = const {};
+
+  /// Full URL of a vehicle make's logo (set in the admin portal), or null when it has none.
+  String? makeLogo(String? makeId) => makeId == null ? null : _makeLogos[makeId];
+
+  /// Best effort: jobs show a plain car icon without logos.
+  Future<void> loadMakeLogos() async {
+    try {
+      final logos = await api.makeLogos().timeout(const Duration(seconds: 8));
+      _makeLogos = logos.map((id, path) => MapEntry(id, api.absolute(path)));
+    } catch (_) {
+      return;
+    }
+    notifyListeners();
   }
 
   /// Best effort: the app works with the defaults when the server cannot be reached.

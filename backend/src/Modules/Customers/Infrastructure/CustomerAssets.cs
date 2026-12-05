@@ -23,7 +23,7 @@ internal sealed class CustomerAssets(NajmDbContext db, IVehicleCatalog catalog) 
 
         return vehicles
             .Select(v => new CustomerVehicleInfo(
-                v.Id, v.VehicleCategoryId, Name(v.VehicleCategoryId), Name(v.MakeId), Name(v.ModelId), Name(v.ColorId), v.Year, v.PlateNumber))
+                v.Id, v.VehicleCategoryId, Name(v.VehicleCategoryId), Name(v.MakeId), Name(v.ModelId), Name(v.ColorId), v.Year, v.PlateNumber, v.MakeId))
             .ToList();
     }
 

@@ -19,6 +19,22 @@ http.Response json(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
 
 void main() {
+  test('reads make logos from the public catalog, without signing in', () async {
+    final api = ApiClient(
+      baseUrl: 'http://api',
+      tokens: MemoryTokenStore(),
+      httpClient: MockClient((r) async {
+        expect(r.url.toString(), 'http://api/api/v1/catalog/vehicle-makes');
+        expect(r.headers['Authorization'], isNull);
+        return json([
+          {'id': 'm1', 'name': 'Toyota', 'logoUrl': '/api/v1/catalog/logos/m1/a.png'},
+          {'id': 'm2', 'name': 'Kia', 'logoUrl': null},
+        ]);
+      }),
+    );
+    expect(await api.makeLogos(), {'m1': '/api/v1/catalog/logos/m1/a.png'});
+  });
+
   test('signs in as an employee and stores the session', () async {
     final store = MemoryTokenStore();
     late Map<String, dynamic> sent;

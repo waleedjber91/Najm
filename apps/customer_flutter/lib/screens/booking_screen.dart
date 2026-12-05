@@ -263,7 +263,7 @@ class _BookingScreenState extends State<BookingScreen> {
             children: [
               Row(
                 children: [
-                  const IconBadge(icon: Icons.directions_car_filled_outlined, size: 40),
+                  MakeLogo(makeId: b.makeId, size: 40),
                   const SizedBox(width: Space.m),
                   Expanded(child: Text(b.vehicle, style: context.text.titleSmall)),
                   PlateBox(b.plateNumber),

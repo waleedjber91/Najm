@@ -36,7 +36,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('mobile')), '0795550001');
     await tester.tap(find.text('إرسال الرمز'));
     await tester.pumpAndSettle();
-    expect(requests, ['/api/v1/branding', '/api/v1/auth/otp/request']); // branding is read at start-up
+    // Branding and the make logos are read at start-up.
+    expect(requests, ['/api/v1/branding', '/api/v1/catalog/vehicle-makes', '/api/v1/auth/otp/request']);
     expect(find.byKey(const Key('code')), findsOneWidget);
   });
 

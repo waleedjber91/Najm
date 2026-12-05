@@ -44,6 +44,7 @@ Map<String, dynamic> bookingJson({
     'year': 2021,
     'category': 'Sedan',
     'make': 'Toyota',
+    'makeId': 'toyota',
     'model': 'Corolla',
     'color': 'White',
   },
@@ -157,6 +158,11 @@ class FakeServer {
         return json(auth('a', 'r', isNewUser: newUser));
       case ('POST', '/auth/logout'):
         return http.Response('', 204);
+      case ('GET', '/catalog/vehicle-makes'):
+        return json([
+          {'id': 'toyota', 'name': 'Toyota', 'logoUrl': '/api/v1/catalog/logos/toyota/logo.png'},
+          {'id': 'kia', 'name': 'Kia', 'logoUrl': null},
+        ]);
       case ('GET', '/catalog/vehicle-categories'):
         return json([
           {'id': 'sedan', 'name': 'Sedan'},

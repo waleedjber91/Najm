@@ -13,7 +13,14 @@ namespace Najm.Modules.Catalog.Api;
 
 public sealed record LookupBody(string? NameEn, string? NameAr, int SortOrder = 0, bool IsActive = true);
 
-public sealed record AdminLookupResponse(Guid Id, string NameEn, string NameAr, int SortOrder, bool IsActive);
+/// <summary><c>logoUrl</c> is only used by vehicle makes (null elsewhere).</summary>
+public sealed record AdminLookupResponse(Guid Id, string NameEn, string NameAr, int SortOrder, bool IsActive, string? LogoUrl = null);
+
+/// <summary>A logo picture (multipart/form-data).</summary>
+public sealed class LogoForm
+{
+    public IFormFile? File { get; set; }
+}
 
 public sealed record VehicleModelBody(Guid MakeId, string? NameEn, string? NameAr, int SortOrder = 0, bool IsActive = true);
 
@@ -97,8 +104,8 @@ public abstract class AdminLookupControllerBase<T>(LookupAdminService<T> service
 
     private static LookupInput ToInput(LookupBody body) => new(body.NameEn, body.NameAr, body.SortOrder, body.IsActive);
 
-    private static AdminLookupResponse ToResponse(T item) =>
-        new(item.Id, item.NameEn, item.NameAr, item.SortOrder, item.IsActive);
+    internal static AdminLookupResponse ToResponse(T item) =>
+        new(item.Id, item.NameEn, item.NameAr, item.SortOrder, item.IsActive, (item as VehicleMake)?.LogoUrl);
 }
 
 [Route("api/v1/admin/catalog/categories")]
@@ -113,8 +120,39 @@ public sealed class AdminVehicleCategoriesController(LookupAdminService<VehicleC
 
 [Route("api/v1/admin/vehicle-makes")]
 [Tags("Admin: Vehicles")]
-public sealed class AdminVehicleMakesController(LookupAdminService<VehicleMake> service)
-    : AdminLookupControllerBase<VehicleMake>(service);
+public sealed class AdminVehicleMakesController(LookupAdminService<VehicleMake> service, VehicleMakeLogoService logos)
+    : AdminLookupControllerBase<VehicleMake>(service)
+{
+    /// <summary>Upload or replace the make's logo (PNG, JPEG or WebP, up to 512 KB; a square picture on a clear background works best).</summary>
+    [HttpPut("{id:guid}/logo")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(2 * 1024 * 1024)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 2 * 1024 * 1024)]
+    [ProducesResponseType<AdminLookupResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SetLogo(Guid id, [FromForm] LogoForm form, CancellationToken ct)
+    {
+        if (form.File is null || form.File.Length == 0)
+        {
+            return Failure(CatalogErrors.LogoInvalid);
+        }
+
+        await using var content = form.File.OpenReadStream();
+        var result = await logos.SetAsync(id, content, ct);
+        return result.IsSuccess ? Ok(ToResponse(result.Value)) : Failure(result.Error);
+    }
+
+    /// <summary>Remove the make's logo; the apps show a plain car icon instead.</summary>
+    [HttpDelete("{id:guid}/logo")]
+    [ProducesResponseType<AdminLookupResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveLogo(Guid id, CancellationToken ct)
+    {
+        var result = await logos.RemoveAsync(id, ct);
+        return result.IsSuccess ? Ok(ToResponse(result.Value)) : Failure(result.Error);
+    }
+}
 
 [Route("api/v1/admin/vehicle-colors")]
 [Tags("Admin: Vehicles")]

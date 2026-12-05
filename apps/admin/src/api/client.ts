@@ -92,7 +92,8 @@ function refreshSession(): Promise<boolean> {
 
 async function send(method: string, path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<Response> {
   const headers: Record<string, string> = { 'Accept-Language': language, ...extraHeaders };
-  if (body !== undefined) {
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) {
     headers['Content-Type'] = 'application/json';
   }
   if (session) {
@@ -101,7 +102,8 @@ async function send(method: string, path: string, body?: unknown, extraHeaders?:
   return fetch(`${apiBaseUrl}/api/v1${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    // The browser sets the multipart boundary for FormData itself.
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
 }
 
@@ -140,7 +142,18 @@ export const api = {
   post: <T>(path: string, body?: unknown, headers?: Record<string, string>) => request<T>('POST', path, body ?? {}, headers),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   delete: <T = void>(path: string) => request<T>('DELETE', path),
+  /** Sends one file as multipart/form-data under the field name `file`. */
+  upload: <T>(path: string, file: File, method = 'PUT') => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<T>(method, path, form);
+  },
 };
+
+/** Full URL of a path served by the API (such as a vehicle make logo). */
+export function apiUrl(path: string): string {
+  return `${apiBaseUrl}${path}`;
+}
 
 /** Builds a query string, skipping empty values; arrays repeat the key. */
 export function query(params: Record<string, string | number | undefined | null | string[]>): string {

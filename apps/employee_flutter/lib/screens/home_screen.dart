@@ -6,6 +6,7 @@ import '../format.dart';
 import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
 import '../widgets/language_switch.dart';
+import '../widgets/make_logo.dart';
 import 'job_screen.dart';
 import 'notifications_screen.dart';
 
@@ -97,7 +98,7 @@ class _JobsTabState extends State<JobsTab> {
 
   Future<void> _refresh() async {
     setState(_load);
-    await _jobs.catchError((_) => <JobSummary>[]);
+    await Future.wait([_jobs.catchError((_) => <JobSummary>[]), AppScope.of(context).loadMakeLogos()]);
   }
 
   void _move(int days) {
@@ -208,8 +209,21 @@ class _JobCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Text('${job.package} · ${job.vehicle}', style: text.bodyLarge),
-              Text(job.plateNumber, style: text.bodyMedium?.copyWith(fontFamily: 'monospace')),
+              Row(
+                children: [
+                  MakeLogo(makeId: job.makeId),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${job.package} · ${job.vehicle}', style: text.bodyLarge),
+                        Text(job.plateNumber, style: text.bodyMedium?.copyWith(fontFamily: 'monospace')),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 4),
               Row(
                 children: [

@@ -200,6 +200,12 @@ class ApiClient {
     if (auth && _session != null) 'Authorization': 'Bearer ${_session!.accessToken}',
   };
 
+  /// Vehicle makes with their logo paths (public catalog), as `id → logo path`; makes without a logo are left out.
+  Future<Map<String, String>> makeLogos() async => {
+    for (final m in (await _send('GET', '/catalog/vehicle-makes', auth: false) as List).cast<Map<String, dynamic>>())
+      if (m['logoUrl'] case final String logo) m['id'] as String: logo,
+  };
+
   /// Public branding (no sign-in needed).
   Future<Branding> branding() async =>
       Branding.fromJson(await _send('GET', '/branding', auth: false) as Map<String, dynamic>);

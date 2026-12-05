@@ -139,8 +139,10 @@ class _VehicleFormState extends State<VehicleForm> {
   }
 
   Future<(List<Named>, List<Named>, List<Named>)> _loadLookups() async {
-    final api = AppScope.of(context).api;
+    final state = AppScope.of(context);
+    final api = state.api;
     final results = await Future.wait([api.vehicleCategories(), api.makes(), api.colors()]);
+    state.rememberMakeLogos(results[1]);
     return (results[0], results[1], results[2]);
   }
 
@@ -182,15 +184,33 @@ class _VehicleFormState extends State<VehicleForm> {
     }
   }
 
-  Widget _dropdown(String label, List<Named> items, String? value, ValueChanged<String?> onChanged, {Key? key}) =>
-      DropdownButtonFormField<String>(
-        key: key,
-        initialValue: items.any((i) => i.id == value) ? value : null,
-        isExpanded: true,
-        decoration: InputDecoration(labelText: label),
-        items: [for (final i in items) DropdownMenuItem(value: i.id, child: Text(i.name))],
-        onChanged: onChanged,
-      );
+  Widget _dropdown(
+    String label,
+    List<Named> items,
+    String? value,
+    ValueChanged<String?> onChanged, {
+    Key? key,
+    bool logos = false,
+  }) => DropdownButtonFormField<String>(
+    key: key,
+    initialValue: items.any((i) => i.id == value) ? value : null,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: label),
+    items: [
+      for (final i in items)
+        DropdownMenuItem(
+          value: i.id,
+          child: Row(
+            children: [
+              // Only makes have logos; the make list shows each one next to its name.
+              if (logos) ...[MakeLogo(makeId: i.id, size: 28), const SizedBox(width: Space.m)],
+              Expanded(child: Text(i.name, overflow: TextOverflow.ellipsis)),
+            ],
+          ),
+        ),
+    ],
+    onChanged: onChanged,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -263,13 +283,20 @@ class _VehicleFormState extends State<VehicleForm> {
                   key: const Key('category'),
                 ),
                 const SizedBox(height: Space.m),
-                _dropdown(s.make, makes, _makeId, (v) {
-                  setState(() {
-                    _makeId = v;
-                    _modelId = null;
-                    _models = v == null ? null : AppScope.of(context).api.models(v);
-                  });
-                }, key: const Key('make')),
+                _dropdown(
+                  s.make,
+                  makes,
+                  _makeId,
+                  (v) {
+                    setState(() {
+                      _makeId = v;
+                      _modelId = null;
+                      _models = v == null ? null : AppScope.of(context).api.models(v);
+                    });
+                  },
+                  key: const Key('make'),
+                  logos: true,
+                ),
                 const SizedBox(height: Space.m),
                 FutureBuilder(
                   key: ValueKey(_makeId),

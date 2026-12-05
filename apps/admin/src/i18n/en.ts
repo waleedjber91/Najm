@@ -87,6 +87,13 @@ const en = {
   lookups: {
     newTitle: 'New item',
     editTitle: 'Edit item',
+    logo: 'Logo',
+    logoHint: 'PNG, JPEG or WebP, up to 512 KB. A square logo on a transparent background looks best in the apps.',
+    chooseLogo: 'Choose logo',
+    replaceLogo: 'Replace logo',
+    removeLogo: 'Remove logo',
+    noLogo: 'No logo',
+    logoTooLarge: 'The logo can be up to 512 KB.',
   },
   models: {
     make: 'Make',

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api/api_client.dart';
 import 'api/branding.dart';
+import 'api/models.dart';
 
 /// Signed-in state and language, shared by the whole app.
 class AppState extends ChangeNotifier {
@@ -64,7 +65,30 @@ class AppState extends ChangeNotifier {
     _signedIn = api.session != null;
     _ready = true;
     notifyListeners();
-    await loadBranding();
+    await Future.wait([loadBranding(), loadMakeLogos()]);
+  }
+
+  Map<String, String> _makeLogos = const {};
+
+  /// Full URL of a vehicle make's logo, or null when the make has none (or the list is not loaded yet).
+  String? makeLogo(String? makeId) => makeId == null ? null : _makeLogos[makeId];
+
+  /// The logos set in the admin portal, by make id. Best effort: cars show a plain icon without them.
+  Future<void> loadMakeLogos() async {
+    try {
+      rememberMakeLogos(await api.makes().timeout(const Duration(seconds: 8)));
+    } catch (_) {
+      // Keep what we had.
+    }
+  }
+
+  /// Takes the logos from a freshly loaded make list (such as the car form's).
+  void rememberMakeLogos(List<Named> makes) {
+    _makeLogos = {
+      for (final m in makes)
+        if (m.logoUrl != null) m.id: api.absolute(m.logoUrl!),
+    };
+    notifyListeners();
   }
 
   /// Best effort: the app works with the defaults when the server cannot be reached.

@@ -39,12 +39,16 @@ class Profile {
 
 /// An id and a display name (lookups such as makes and colors).
 class Named {
-  const Named(this.id, this.name);
+  const Named(this.id, this.name, {this.logoUrl});
 
-  factory Named.fromJson(Map<String, dynamic> j) => Named(j['id'] as String, j['name'] as String);
+  factory Named.fromJson(Map<String, dynamic> j) =>
+      Named(j['id'] as String, j['name'] as String, logoUrl: j['logoUrl'] as String?);
 
   final String id;
   final String name;
+
+  /// Vehicle makes only: the logo's path on the API (null when none was uploaded).
+  final String? logoUrl;
 }
 
 class Price {
@@ -300,6 +304,7 @@ class Booking {
     required this.discount,
     this.couponCode,
     required this.vehicleId,
+    this.makeId,
     required this.vehicle,
     required this.plateNumber,
     required this.serviceArea,
@@ -334,6 +339,7 @@ class Booking {
       discount: _double(j['discount'] ?? 0),
       couponCode: j['couponCode'] as String?,
       vehicleId: vehicle['id'] as String,
+      makeId: vehicle['makeId'] as String?,
       vehicle: '${vehicle['make']} ${vehicle['model']}',
       plateNumber: vehicle['plateNumber'] as String,
       serviceArea: location['serviceArea'] as String,
@@ -365,6 +371,9 @@ class Booking {
   final double discount;
   final String? couponCode;
   final String vehicleId;
+
+  /// For the make's logo; null on bookings made before the server kept it.
+  final String? makeId;
   final String vehicle;
   final String plateNumber;
   final String serviceArea;

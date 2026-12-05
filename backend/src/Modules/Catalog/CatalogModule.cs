@@ -15,6 +15,7 @@ public static class CatalogModule
         services.AddSingleton<IModuleModelConfiguration, CatalogModelConfiguration>();
         services.AddScoped(typeof(LookupAdminService<>));
         services.AddScoped<CatalogAdminService>();
+        services.AddScoped<VehicleMakeLogoService>();
         services.AddScoped<CatalogQueryService>();
         services.AddScoped<IVehicleCatalog, VehicleCatalog>();
         services.AddScoped<IServiceQuoter, ServiceQuoter>();

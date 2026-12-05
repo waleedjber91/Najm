@@ -89,6 +89,13 @@ const ar: Translations = {
   lookups: {
     newTitle: 'عنصر جديد',
     editTitle: 'تعديل العنصر',
+    logo: 'الشعار',
+    logoHint: 'PNG أو JPEG أو WebP، حتى 512 كيلوبايت. يظهر الشعار المربع بخلفية شفافة بأفضل شكل في التطبيقات.',
+    chooseLogo: 'اختر الشعار',
+    replaceLogo: 'استبدال الشعار',
+    removeLogo: 'إزالة الشعار',
+    noLogo: 'لا يوجد شعار',
+    logoTooLarge: 'يمكن أن يصل حجم الشعار إلى 512 كيلوبايت.',
   },
   models: {
     make: 'الشركة المصنعة',

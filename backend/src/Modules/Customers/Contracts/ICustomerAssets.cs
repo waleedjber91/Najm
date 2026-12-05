@@ -11,7 +11,8 @@ public sealed record CustomerVehicleInfo(
     LocalizedText Model,
     LocalizedText Color,
     int Year,
-    string PlateNumber);
+    string PlateNumber,
+    Guid MakeId);
 
 public sealed record CustomerAddressInfo(
     Guid Id,

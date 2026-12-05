@@ -16,7 +16,7 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204140420_AdminOperations";
+    public override string LastMigrationId => "20261205210526_VehicleMakeLogos";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -942,6 +942,11 @@ partial class NajmDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
+
+                b.Property<string>("LogoKey")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("logo_key");
 
                 b.Property<string>("NameAr")
                     .IsRequired()

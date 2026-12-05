@@ -72,7 +72,8 @@ public sealed record VehicleSnapshot(
     LocalizedText Category,
     LocalizedText Make,
     LocalizedText Model,
-    LocalizedText Color);
+    LocalizedText Color,
+    Guid? MakeId = null);
 
 /// <summary>Where the service happens, copied from a saved address or a map pin.</summary>
 public sealed record LocationSnapshot(

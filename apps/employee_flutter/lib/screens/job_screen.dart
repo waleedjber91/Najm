@@ -7,6 +7,7 @@ import '../device.dart';
 import '../format.dart';
 import '../l10n/strings.dart';
 import '../widgets/feedback.dart';
+import '../widgets/make_logo.dart';
 import 'home_screen.dart' show statusColor;
 
 /// One visit: the next step, customer and location, before/after photos and cash.
@@ -653,8 +654,21 @@ class _ServicesCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(job.vehicleTitle, style: text.bodyLarge),
-          Text(job.plateNumber, style: text.bodyMedium?.copyWith(fontFamily: 'monospace')),
+          Row(
+            children: [
+              MakeLogo(makeId: job.makeId, size: 48),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(job.vehicleTitle, style: text.bodyLarge),
+                    Text(job.plateNumber, style: text.bodyMedium?.copyWith(fontFamily: 'monospace')),
+                  ],
+                ),
+              ),
+            ],
+          ),
           const Divider(height: 20),
           Text(s.services, style: text.titleSmall),
           for (final line in job.lines)
