@@ -2,12 +2,17 @@
   overflow-x: auto;
 }
 
-/* On wide screens the table fits, so the header can stick to the page while it scrolls. */
-@media (min-width: 75em) {
+/*
+ * On wide screens tables fit, so the header sticks to the page while it scrolls. On narrower screens the table
+ * scrolls sideways in its own box, where a sticky header (offset by the app header) would cover the first rows,
+ * so DataTable turns it off there.
+ */
+@media (min-width: 90em) {
   .scroll {
     overflow-x: visible;
   }
 }
+
 
 .row {
   cursor: pointer;

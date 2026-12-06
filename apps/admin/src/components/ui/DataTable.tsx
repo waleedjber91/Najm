@@ -1,5 +1,5 @@
 import { ActionIcon, Card, Group, Pagination, Skeleton, Table, Text, Tooltip, type MantineSpacing } from '@mantine/core';
-import { useLocalStorage } from '@mantine/hooks';
+import { useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { IconBaselineDensityLarge, IconBaselineDensityMedium } from '@tabler/icons-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -62,6 +62,8 @@ export function DataTable<T>({
     key: 'admin.tableDensity',
     defaultValue: 'comfortable',
   });
+  // Same breakpoint as DataTable.module.css: below it the table scrolls in its own box, so no sticky header.
+  const wide = useMediaQuery('(min-width: 90em)');
   const spacing: MantineSpacing = density === 'compact' ? 6 : 'sm';
   const textAlign = (align: Column<T>['align']) => (align === 'end' ? 'end' : align === 'center' ? 'center' : 'start');
 
@@ -70,7 +72,7 @@ export function DataTable<T>({
       <Table
         miw={minWidth}
         verticalSpacing={spacing}
-        stickyHeader
+        stickyHeader={wide}
         stickyHeaderOffset="var(--app-shell-header-offset, 0px)"
         fz={density === 'compact' ? 'xs' : 'sm'}
       >

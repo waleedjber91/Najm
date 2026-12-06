@@ -1,16 +1,30 @@
-import { Anchor, Button, Checkbox, Group, Pagination, Select, Stack, Table, Text, TextInput } from '@mantine/core';
+import { Button, Chip, Group, Select, Stack, Switch, Text } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconPlus, IconSearch } from '@tabler/icons-react';
+import { IconCalendarOff, IconPlus } from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api, query } from '../api/client';
-import { bookingStatuses, type AdminBookingPage, type Employee } from '../api/types';
-import { AttentionBadge, BookingStatusBadge } from '../components/bookings';
-import { PageHeader, QueryState } from '../components/common';
-import { businessToday, formatDateTime, formatMoney } from '../lib/format';
+import { bookingStatuses, type AdminBookingListItem, type AdminBookingPage, type Employee } from '../api/types';
+import {
+  AttentionBadge,
+  BookingStatusBadge,
+  DataTable,
+  EmptyState,
+  EntityLink,
+  ErrorCard,
+  FilterBar,
+  Money,
+  PageHeader,
+  Plate,
+  Reference,
+  type ActiveFilter,
+  type Column,
+} from '../components/ui';
+import { businessToday, formatDate, formatTime, inBusinessTime } from '../lib/format';
 
 const pageSize = 25;
 
@@ -68,149 +82,229 @@ export function BookingsPage() {
   });
 
   const today = businessToday();
+  const tomorrow = dayjs(today).add(1, 'day').format('YYYY-MM-DD');
+  const weekEnd = dayjs(today).add(6, 'day').format('YYYY-MM-DD');
+  const presets = [
+    { value: 'today', label: t('bookings.today'), from: today, to: today },
+    { value: 'tomorrow', label: t('bookings.tomorrow'), from: tomorrow, to: tomorrow },
+    { value: 'week', label: t('bookings.next7Days'), from: today, to: weekEnd },
+  ];
+  const preset = presets.find((p) => p.from === from && p.to === to)?.value ?? null;
+  const employeeName = (id: string) => employees.data?.find((e) => e.id === id)?.fullName ?? '…';
+
+  const clearAll = () => {
+    setSearch('');
+    setParams({}, { replace: true });
+  };
+
+  const active: ActiveFilter[] = [
+    ...(from
+      ? [{ key: 'dates', label: from === to ? formatDate(from) : `${formatDate(from)} – ${formatDate(to ?? from)}`, onRemove: () => update({ from: null, to: null }) }]
+      : []),
+    ...(status ? [{ key: 'status', label: t(`bookingStatus.${status}`), onRemove: () => update({ status: null }) }] : []),
+    ...(employeeId ? [{ key: 'employee', label: employeeName(employeeId), onRemove: () => update({ employeeId: null }) }] : []),
+    ...(customerId ? [{ key: 'customer', label: t('bookings.filteredByCustomer'), onRemove: () => update({ customerId: null }) }] : []),
+    ...(needsAttention ? [{ key: 'attention', label: t('bookings.needsAttention'), onRemove: () => update({ needsAttention: null }) }] : []),
+    ...(search.trim() ? [{ key: 'search', label: `“${search.trim()}”`, onRemove: () => setSearch('') }] : []),
+  ];
+
+  const columns: Column<AdminBookingListItem>[] = [
+    {
+      key: 'reference',
+      header: t('bookings.reference'),
+      render: (b) => <Reference value={b.reference} size="sm" />,
+      nowrap: true,
+    },
+    {
+      key: 'when',
+      header: t('bookings.when'),
+      nowrap: true,
+      render: (b) => (
+        <Stack gap={0}>
+          <Text size="sm" fw={600} dir="ltr" ta="start" className="tabular">
+            {formatTime(b.startsAt)}–{formatTime(b.endsAt)}
+          </Text>
+          <Text size="xs" c="dimmed">
+            {inBusinessTime(b.startsAt).format('ddd D MMM')}
+          </Text>
+        </Stack>
+      ),
+    },
+    {
+      key: 'customer',
+      header: t('bookings.customer'),
+      render: (b) => <EntityLink to={`/customers/${b.customer.id}`} name={b.customer.name ?? '—'} sub={b.customer.mobile} />,
+    },
+    {
+      key: 'vehicle',
+      header: t('bookings.vehicle'),
+      render: (b) => (
+        <Stack gap={2} align="flex-start">
+          <Plate value={b.plateNumber} />
+          <Text size="xs" c="dimmed" lineClamp={1}>
+            {b.vehicle}
+          </Text>
+        </Stack>
+      ),
+    },
+    {
+      key: 'service',
+      header: t('bookings.package'),
+      render: (b) => (
+        <Stack gap={0}>
+          <Text size="sm">{b.package}</Text>
+          <Text size="xs" c="dimmed">
+            {b.serviceArea}
+          </Text>
+        </Stack>
+      ),
+    },
+    {
+      key: 'employee',
+      header: t('bookings.employee'),
+      render: (b) =>
+        b.employee ? (
+          <EntityLink to={`/employees/${b.employee.id}`} name={b.employee.name} sub={b.employee.code} color="indigo" />
+        ) : (
+          <Text size="sm" c="orange" fw={500}>
+            {t('bookings.unassigned')}
+          </Text>
+        ),
+    },
+    {
+      key: 'status',
+      header: t('common.status'),
+      render: (b) => (
+        <Group gap={4}>
+          <BookingStatusBadge status={b.status} />
+          {b.needsAttention && <AttentionBadge reason={b.attentionReason} />}
+        </Group>
+      ),
+    },
+    {
+      key: 'total',
+      header: t('bookings.total'),
+      align: 'end',
+      nowrap: true,
+      render: (b) => <Money value={b.totalPrice} fw={600} size="sm" />,
+    },
+  ];
 
   return (
     <>
-      <PageHeader title={t('nav.bookings')}>
+      <PageHeader title={t('nav.bookings')} subtitle={t('bookings.subtitle')}>
         <Button component={Link} to={`/bookings/new${customerId ? `?customerId=${customerId}` : ''}`} leftSection={<IconPlus size={16} />}>
           {t('bookings.new')}
         </Button>
       </PageHeader>
 
-      <Stack gap="sm" mb="md">
-        <Group align="flex-end" wrap="wrap">
-          <TextInput
-            label={t('common.search')}
-            placeholder={t('bookings.searchHint')}
-            leftSection={<IconSearch size={16} />}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.currentTarget.value);
-              if (page !== 1) {
-                update({});
-              }
+      <FilterBar
+        search={{
+          value: search,
+          placeholder: t('bookings.searchHint'),
+          onChange: (value) => {
+            setSearch(value);
+            if (page !== 1) {
+              update({});
+            }
+          },
+        }}
+        presets={
+          <Chip.Group
+            multiple={false}
+            value={preset}
+            onChange={(v) => {
+              const p = presets.find((x) => x.value === v);
+              if (p) update({ from: p.from, to: p.to });
             }}
-            w={260}
-          />
-          <DatePickerInput
-            type="range"
-            label={t('bookings.dates')}
-            value={[from, to]}
-            onChange={([start, end]) => update({ from: start, to: end ?? start })}
-            clearable
-            allowSingleDateInRange
-            w={260}
-          />
-          <Select
-            label={t('common.status')}
-            data={bookingStatuses.map((s) => ({ value: s, label: t(`bookingStatus.${s}`) }))}
-            value={status}
-            onChange={(v) => update({ status: v })}
-            clearable
-            placeholder={t('common.all')}
-            w={170}
-          />
-          <Select
-            label={t('bookings.employee')}
-            data={(employees.data ?? []).map((e) => ({ value: e.id, label: `${e.fullName} (${e.employeeCode})` }))}
-            value={employeeId}
-            onChange={(v) => update({ employeeId: v })}
-            clearable
-            searchable
-            placeholder={t('common.all')}
-            w={220}
-          />
-          <Checkbox
-            label={t('bookings.needsAttentionOnly')}
-            checked={needsAttention}
-            onChange={(e) => update({ needsAttention: e.currentTarget.checked ? 'true' : null })}
-            mb={8}
-          />
-        </Group>
-        <Group gap="xs">
-          <Button size="compact-sm" variant="light" onClick={() => update({ from: today, to: today })}>
-            {t('bookings.today')}
-          </Button>
-          <Button size="compact-sm" variant="subtle" onClick={() => {
-            setSearch('');
-            setParams({}, { replace: true });
-          }}>
-            {t('bookings.clearFilters')}
-          </Button>
-          {customerId && (
-            <Text size="sm" c="dimmed">
-              {t('bookings.filteredByCustomer')}{' '}
-              <Anchor size="sm" onClick={() => update({ customerId: null })}>
-                ×
-              </Anchor>
-            </Text>
-          )}
-        </Group>
-      </Stack>
-
-      <QueryState query={bookings} isEmpty={(data) => data.items.length === 0}>
-        {(data) => (
-          <>
-            <Table.ScrollContainer minWidth={900}>
-              <Table highlightOnHover verticalSpacing="sm">
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>{t('bookings.reference')}</Table.Th>
-                    <Table.Th>{t('bookings.when')}</Table.Th>
-                    <Table.Th>{t('bookings.customer')}</Table.Th>
-                    <Table.Th>{t('bookings.vehicle')}</Table.Th>
-                    <Table.Th>{t('bookings.package')}</Table.Th>
-                    <Table.Th>{t('bookings.area')}</Table.Th>
-                    <Table.Th>{t('bookings.employee')}</Table.Th>
-                    <Table.Th>{t('common.status')}</Table.Th>
-                    <Table.Th>{t('bookings.total')}</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {data.items.map((b) => (
-                    <Table.Tr key={b.id} style={{ cursor: 'pointer' }} onClick={() => void navigate(`/bookings/${b.id}`)}>
-                      <Table.Td ff="monospace">{b.reference}</Table.Td>
-                      <Table.Td>{formatDateTime(b.startsAt)}</Table.Td>
-                      <Table.Td>
-                        <Text size="sm">{b.customer.name ?? '—'}</Text>
-                        <Text size="xs" c="dimmed" dir="ltr">
-                          {b.customer.mobile}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Text size="sm" ff="monospace" dir="ltr">
-                          {b.plateNumber}
-                        </Text>
-                        <Text size="xs" c="dimmed">
-                          {b.vehicle}
-                        </Text>
-                      </Table.Td>
-                      <Table.Td>{b.package}</Table.Td>
-                      <Table.Td>{b.serviceArea}</Table.Td>
-                      <Table.Td>{b.employee ? b.employee.name : <Text c="dimmed">—</Text>}</Table.Td>
-                      <Table.Td>
-                        <Group gap={4}>
-                          <BookingStatusBadge status={b.status} />
-                          {b.needsAttention && <AttentionBadge reason={b.attentionReason} />}
-                        </Group>
-                      </Table.Td>
-                      <Table.Td>{formatMoney(b.totalPrice)}</Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
-            <Group justify="space-between" mt="md">
-              <Text size="sm" c="dimmed">
-                {t('bookings.count', { count: data.total })}
-              </Text>
-              {data.total > pageSize && (
-                <Pagination value={page} total={Math.ceil(data.total / pageSize)} onChange={(p) => update({ page: String(p) })} />
-              )}
+          >
+            <Group gap={6}>
+              {presets.map((p) => (
+                <Chip key={p.value} value={p.value} size="sm" variant="light">
+                  {p.label}
+                </Chip>
+              ))}
             </Group>
-          </>
-        )}
-      </QueryState>
+          </Chip.Group>
+        }
+        active={active}
+        onClearAll={clearAll}
+      >
+        <DatePickerInput
+          type="range"
+          aria-label={t('bookings.dates')}
+          placeholder={t('bookings.dates')}
+          value={[from, to]}
+          onChange={([start, end]) => update({ from: start, to: end ?? start })}
+          clearable
+          allowSingleDateInRange
+          w={240}
+        />
+        <Select
+          aria-label={t('common.status')}
+          data={bookingStatuses.map((s) => ({ value: s, label: t(`bookingStatus.${s}`) }))}
+          value={status}
+          onChange={(v) => update({ status: v })}
+          clearable
+          placeholder={`${t('common.status')}: ${t('common.all')}`}
+          w={180}
+        />
+        <Select
+          aria-label={t('bookings.employee')}
+          data={(employees.data ?? []).map((e) => ({ value: e.id, label: `${e.fullName} (${e.employeeCode})` }))}
+          value={employeeId}
+          onChange={(v) => update({ employeeId: v })}
+          clearable
+          searchable
+          placeholder={`${t('bookings.employee')}: ${t('common.all')}`}
+          w={220}
+        />
+        <Switch
+          label={t('bookings.needsAttentionOnly')}
+          color="orange"
+          checked={needsAttention}
+          onChange={(e) => update({ needsAttention: e.currentTarget.checked ? 'true' : null })}
+          mb={6}
+        />
+      </FilterBar>
+
+      {bookings.isError ? (
+        <ErrorCard message={bookings.error.message} onRetry={() => void bookings.refetch()} />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={bookings.data?.items}
+          rowKey={(b) => b.id}
+          onRowClick={(b) => void navigate(`/bookings/${b.id}`)}
+          rowLabel={(b) => t('bookings.openBooking', { reference: b.reference })}
+          rowStyle={(b) => (b.needsAttention ? { backgroundColor: 'var(--mantine-color-orange-light)' } : undefined)}
+          loading={bookings.isPending}
+          minWidth={1060}
+          empty={
+            <EmptyState
+              icon={<IconCalendarOff size={28} />}
+              title={t('bookings.noResults')}
+              hint={active.length > 0 ? t('bookings.noResultsHint') : undefined}
+              action={active.length > 0 ? { label: t('common.clearAll'), onClick: clearAll } : undefined}
+            />
+          }
+          toolbar={
+            bookings.data && (
+              <Text size="sm" c="dimmed">
+                {t('bookings.count', { count: bookings.data.total })}
+              </Text>
+            )
+          }
+          paging={
+            bookings.data && {
+              page,
+              pageSize,
+              total: bookings.data.total,
+              onChange: (p) => update({ page: String(p) }),
+            }
+          }
+        />
+      )}
     </>
   );
 }

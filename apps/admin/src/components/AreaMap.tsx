@@ -44,7 +44,7 @@ const round = (value: number) => Math.round(value * 1e6) / 1e6;
 export function BaseMap({ children, height = 480 }: { children?: ReactNode; height?: number | string }) {
   // Leaflet does not support RTL layout; keep the map itself LTR.
   return (
-    <div dir="ltr" style={{ height, isolation: 'isolate', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--mantine-color-gray-3)' }}>
+    <div dir="ltr" style={{ height, isolation: 'isolate', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--app-border)' }}>
       <MapContainer center={mapDefaults.center} zoom={mapDefaults.zoom} style={{ height: '100%', width: '100%' }}>
         <TileLayer url={tiles.url} attribution={tiles.attribution} />
         {children}
@@ -124,6 +124,16 @@ export function PointPicker({
       <AreaShapes areas={areas} label={label} />
       <ClickHandler onClick={onChange} />
       {value && <CircleMarker center={toLatLng(value)} radius={9} pathOptions={{ color: '#e8590c', fillOpacity: 0.9 }} />}
+    </BaseMap>
+  );
+}
+
+/** A read-only map centred on one point (e.g. a booking's location). */
+export function PinMap({ point, height = 200 }: { point: GeoPoint; height?: number | string }) {
+  return (
+    <BaseMap height={height}>
+      <FitTo points={[point]} />
+      <CircleMarker center={toLatLng(point)} radius={9} pathOptions={{ color: '#e8590c', fillOpacity: 0.9 }} />
     </BaseMap>
   );
 }
