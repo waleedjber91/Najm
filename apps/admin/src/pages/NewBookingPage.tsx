@@ -1,10 +1,11 @@
 import {
   Alert,
-  Anchor,
+  Box,
   Button,
   Card,
   Checkbox,
   Chip,
+  Divider,
   Grid,
   Group,
   MultiSelect,
@@ -14,14 +15,16 @@ import {
   Text,
   TextInput,
   Textarea,
+  ThemeIcon,
   Title,
 } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { useDebouncedValue } from '@mantine/hooks';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMutation, useQueries, useQuery } from '@tanstack/react-query';
+import { IconCheck, IconReceipt, IconSearch, IconUserOff } from '@tabler/icons-react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { api, query } from '../api/client';
 import type {
   AdminBooking,
@@ -36,9 +39,9 @@ import type {
   ServiceArea,
 } from '../api/types';
 import { PointPicker } from '../components/AreaMap';
-import { PageHeader, QueryState } from '../components/common';
+import { EmptyState, EntityLink, Money, PageHeader, Plate, QueryState } from '../components/ui';
 import { notifyError, notifySaved } from '../lib/feedback';
-import { businessToday, formatMoney, formatTime, useLocalName } from '../lib/format';
+import { businessToday, formatDate, formatMoney, formatTime, useLocalName } from '../lib/format';
 
 interface Item {
   include: boolean;
@@ -66,16 +69,13 @@ export function NewBookingPage() {
     enabled: !!customerId,
   });
 
-  return (
-    <>
-      <Anchor component={Link} to="/bookings" size="sm">
-        ← {t('bookings.back')}
-      </Anchor>
-      <PageHeader title={t('bookings.new')} />
-      <Card withBorder mb="md">
+  const customerStep = (
+    <StepCard n={1} title={t('bookings.stepCustomer')} done={!!customer.data}>
+      <Stack gap="sm">
         <Select
-          label={t('bookings.customer')}
+          aria-label={t('bookings.customer')}
           placeholder={t('customers.searchHint')}
+          leftSection={<IconSearch size={16} />}
           searchable
           searchValue={search}
           onSearchChange={setSearch}
@@ -91,15 +91,66 @@ export function NewBookingPage() {
           nothingFoundMessage={debounced.length >= 3 ? t('common.empty') : t('customers.typeMore')}
           maw={480}
         />
-      </Card>
-      {customerId && (
-        <QueryState query={customer}>{(c) => <BookingForm key={c.id} customer={c} />}</QueryState>
+        {customer.data && (
+          <EntityLink to={`/customers/${customer.data.id}`} name={customer.data.fullName ?? '—'} sub={customer.data.mobile} />
+        )}
+      </Stack>
+    </StepCard>
+  );
+
+  return (
+    <>
+      <PageHeader
+        breadcrumbs={[{ label: t('nav.bookings'), to: '/bookings' }, { label: t('bookings.new') }]}
+        title={t('bookings.new')}
+        subtitle={t('bookings.newSubtitle')}
+      />
+      {customerId ? (
+        <QueryState query={customer}>{(c) => <BookingForm key={c.id} customer={c} customerStep={customerStep} />}</QueryState>
+      ) : (
+        <Grid gap="md">
+          <Grid.Col span={{ base: 12, lg: 8 }}>{customerStep}</Grid.Col>
+          <Grid.Col span={{ base: 12, lg: 4 }}>
+            <Card>
+              <EmptyState compact icon={<IconReceipt size={20} />} title={t('bookings.summary')} hint={t('bookings.summaryEmpty')} />
+            </Card>
+          </Grid.Col>
+        </Grid>
       )}
     </>
   );
 }
 
-function BookingForm({ customer }: { customer: CustomerDetail }) {
+/** A numbered step of the form; the number turns into a check once the step is done. */
+function StepCard({ n, title, done, children }: { n: number; title: string; done: boolean; children: ReactNode }) {
+  return (
+    <Card>
+      <Group gap="sm" mb="md" wrap="nowrap">
+        <ThemeIcon size={28} radius="xl" variant={done ? 'filled' : 'light'} color={done ? 'green' : 'brand'} aria-hidden>
+          {done ? <IconCheck size={16} /> : <Text size="sm" fw={700}>{n}</Text>}
+        </ThemeIcon>
+        <Title order={4}>{title}</Title>
+      </Group>
+      {children}
+    </Card>
+  );
+}
+
+/** The availability request of one vehicle (also read from the cache by the summary). */
+function availabilityUrl(item: Item, vehicle: CustomerVehicle, point: GeoPoint | null, date: string | null) {
+  return item.include && item.packageId && point && date
+    ? `/availability${query({
+        date,
+        latitude: point.latitude,
+        longitude: point.longitude,
+        vehicleCategoryId: vehicle.vehicleCategory.id,
+        packageId: item.packageId,
+        extraIds: item.extraIds,
+      })}`
+    : null;
+}
+
+function BookingForm({ customer, customerStep }: { customer: CustomerDetail; customerStep: ReactNode }) {
   const { t } = useTranslation();
   const localName = useLocalName();
   const navigate = useNavigate();
@@ -183,25 +234,39 @@ function BookingForm({ customer }: { customer: CustomerDetail }) {
     },
   });
 
+  // Prices for the summary, from the availability answers the vehicle cards already loaded (no extra requests).
+  const priced = useQueries({
+    queries: chosen.map((v) => {
+      const url = availabilityUrl(items[v.id], v, point, date);
+      return { queryKey: ['availability', url], queryFn: () => api.get<Availability>(url!), enabled: false };
+    }),
+  });
+  const estimate = priced.reduce((sum, q) => sum + (q.data?.totalPrice ?? 0), 0);
+  const allPriced = chosen.length > 0 && priced.every((q) => q.data);
+  const packageName = (id: string | null) => localName((packages.data ?? []).find((p) => p.id === id));
+
   if (customer.vehicles.length === 0) {
-    return <Alert color="orange">{t('bookings.noVehicles')}</Alert>;
+    return (
+      <Grid gap="md">
+        <Grid.Col span={{ base: 12, lg: 8 }}>
+          <Stack gap="md">
+            {customerStep}
+            <Card>
+              <EmptyState compact icon={<IconUserOff size={20} />} title={t('bookings.noVehicles')} />
+            </Card>
+          </Stack>
+        </Grid.Col>
+      </Grid>
+    );
   }
 
   return (
-    <Stack>
-      <Group>
-        <Title order={4}>{customer.fullName ?? '—'}</Title>
-        <Text c="dimmed" dir="ltr">
-          {customer.mobile}
-        </Text>
-      </Group>
+    <Grid gap="md">
+      <Grid.Col span={{ base: 12, lg: 8 }}>
+        <Stack gap="md">
+          {customerStep}
 
-      <Grid>
-        <Grid.Col span={{ base: 12, md: 6 }}>
-          <Card withBorder h="100%">
-            <Title order={5} mb="sm">
-              {t('bookings.location')}
-            </Title>
+          <StepCard n={2} title={t('bookings.stepWhere')} done={!!point && !!date}>
             <Stack gap="sm">
               <SegmentedControl
                 value={locationMode}
@@ -213,6 +278,7 @@ function BookingForm({ customer }: { customer: CustomerDetail }) {
                   { value: 'saved', label: t('bookings.savedAddress'), disabled: customer.addresses.length === 0 },
                   { value: 'pin', label: t('bookings.pinOnMap') },
                 ]}
+                w="fit-content"
               />
               {locationMode === 'saved' ? (
                 <Select
@@ -227,6 +293,7 @@ function BookingForm({ customer }: { customer: CustomerDetail }) {
                     clearSlots();
                   }}
                   allowDeselect={false}
+                  maw={480}
                 />
               ) : (
                 <PointPicker
@@ -235,82 +302,174 @@ function BookingForm({ customer }: { customer: CustomerDetail }) {
                     setPin(p);
                     clearSlots();
                   }}
-                  areas={areas.data ?? []} label={localName} />
+                  areas={areas.data ?? []}
+                  label={localName}
+                />
               )}
-              <Textarea
-                label={t('bookings.locationNotes')}
-                value={locationNotes}
-                onChange={(e) => setLocationNotes(e.currentTarget.value)}
-                maxLength={500}
-                autosize
+              <Group grow align="flex-start">
+                <DatePickerInput
+                  label={t('common.date')}
+                  value={date}
+                  onChange={(v) => {
+                    setDate(v);
+                    clearSlots();
+                  }}
+                  minDate={businessToday()}
+                />
+                <Textarea
+                  label={t('bookings.locationNotes')}
+                  value={locationNotes}
+                  onChange={(e) => setLocationNotes(e.currentTarget.value)}
+                  maxLength={500}
+                  autosize
+                />
+              </Group>
+            </Stack>
+          </StepCard>
+
+          <StepCard
+            n={3}
+            title={t('bookings.stepVehicles')}
+            done={chosen.length > 0 && chosen.every((v) => items[v.id].packageId && items[v.id].startsAt)}
+          >
+            <Stack gap="sm">
+              {customer.vehicles.map((v) => (
+                <VehicleItem
+                  key={v.id}
+                  vehicle={v}
+                  item={items[v.id]}
+                  onChange={(changes) => update(v.id, changes)}
+                  packages={packages.data ?? []}
+                  extras={extras.data ?? []}
+                  point={point}
+                  date={date}
+                />
+              ))}
+            </Stack>
+          </StepCard>
+
+          <StepCard n={4} title={t('bookings.stepExtras')} done={!!quote}>
+            <Stack gap="md">
+              <Textarea label={t('employees.notes')} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} maxLength={500} autosize />
+              <Group align="flex-end">
+                <TextInput
+                  label={t('bookings.coupon')}
+                  description={t('bookings.couponHint')}
+                  value={couponCode}
+                  onChange={(e) => {
+                    setCouponCode(e.currentTarget.value.toUpperCase());
+                    setQuote(null);
+                  }}
+                  dir="ltr"
+                  styles={{ input: { fontFamily: 'var(--app-mono)', letterSpacing: '0.04em' } }}
+                  w={220}
+                />
+                <Button
+                  variant="default"
+                  disabled={!couponCode.trim() || !chosen.some((v) => items[v.id].packageId)}
+                  loading={checkCoupon.isPending}
+                  onClick={() => checkCoupon.mutate()}
+                >
+                  {t('bookings.applyCoupon')}
+                </Button>
+              </Group>
+              {quote && quote.discount > 0 && (
+                <Alert color="green" variant="light" icon={<IconCheck size={18} />} py="xs">
+                  {t('bookings.couponApplied', { amount: formatMoney(quote.discount) })}
+                </Alert>
+              )}
+            </Stack>
+          </StepCard>
+        </Stack>
+      </Grid.Col>
+
+      <Grid.Col span={{ base: 12, lg: 4 }}>
+        <Box pos="sticky" top="calc(var(--app-shell-header-offset, 60px) + 16px)">
+          <Card>
+            <Group gap="sm" mb="md">
+              <ThemeIcon variant="light" radius="md" size={32}>
+                <IconReceipt size={18} />
+              </ThemeIcon>
+              <Title order={4}>{t('bookings.summary')}</Title>
+            </Group>
+            <Stack gap="sm">
+              <SummaryRow label={t('bookings.customer')} value={customer.fullName ?? '—'} />
+              <SummaryRow
+                label={t('bookings.location')}
+                value={
+                  locationMode === 'saved'
+                    ? (address?.label ?? '—')
+                    : pin
+                      ? t('bookings.pinOnMap')
+                      : '—'
+                }
               />
-              <DatePickerInput
-                label={t('common.date')}
-                value={date}
-                onChange={(v) => {
-                  setDate(v);
-                  clearSlots();
-                }}
-                minDate={businessToday()}
-              />
+              <SummaryRow label={t('common.date')} value={date ? formatDate(date) : '—'} />
+              <Divider />
+              {chosen.length === 0 && (
+                <Text size="sm" c="dimmed">
+                  {t('bookings.noVehicleChosen')}
+                </Text>
+              )}
+              {chosen.map((v, i) => (
+                <Stack key={v.id} gap={2}>
+                  <Group justify="space-between" wrap="nowrap">
+                    <Plate value={v.plateNumber} />
+                    {priced[i]?.data ? <Money value={priced[i].data!.totalPrice} size="sm" fw={600} /> : <Text size="sm" c="dimmed">—</Text>}
+                  </Group>
+                  <Text size="xs" c="dimmed">
+                    {items[v.id].packageId ? packageName(items[v.id].packageId) : t('bookings.choosePackage')}
+                    {items[v.id].extraIds.length > 0 && ` + ${items[v.id].extraIds.length}`}
+                    {' · '}
+                    <span dir="ltr">{items[v.id].startsAt ? formatTime(items[v.id].startsAt!) : t('bookings.chooseTime')}</span>
+                  </Text>
+                </Stack>
+              ))}
+              <Divider />
+              {quote && quote.discount > 0 && (
+                <Group justify="space-between">
+                  <Text size="sm">{t('bookings.discount')}</Text>
+                  <Text size="sm" c="green" fw={600} className="tabular">
+                    −{formatMoney(quote.discount)}
+                  </Text>
+                </Group>
+              )}
+              <Group justify="space-between" align="baseline">
+                <Text fw={700}>{t('bookings.total')}</Text>
+                {quote ? (
+                  <Money value={quote.total} currency={t('common.jod')} fw={700} size="xl" />
+                ) : allPriced ? (
+                  <Money value={estimate} currency={t('common.jod')} fw={700} size="xl" />
+                ) : (
+                  <Text c="dimmed">—</Text>
+                )}
+              </Group>
+              <Button size="md" fullWidth disabled={!ready} loading={create.isPending} onClick={() => create.mutate()}>
+                {t('bookings.confirmBooking', { count: chosen.length })}
+              </Button>
+              {!ready && (
+                <Text size="xs" c="dimmed" ta="center">
+                  {t('bookings.completeSteps')}
+                </Text>
+              )}
             </Stack>
           </Card>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, md: 6 }}>
-          <Stack>
-            {customer.vehicles.map((v) => (
-              <VehicleItem
-                key={v.id}
-                vehicle={v}
-                item={items[v.id]}
-                onChange={(changes) => update(v.id, changes)}
-                packages={packages.data ?? []}
-                extras={extras.data ?? []}
-                point={point}
-                date={date}
-              />
-            ))}
-          </Stack>
-        </Grid.Col>
-      </Grid>
+        </Box>
+      </Grid.Col>
+    </Grid>
+  );
+}
 
-      <Card withBorder>
-        <Textarea label={t('employees.notes')} value={notes} onChange={(e) => setNotes(e.currentTarget.value)} maxLength={500} autosize />
-        <Group align="flex-end" mt="md">
-          <TextInput
-            label={t('bookings.coupon')}
-            description={t('bookings.couponHint')}
-            value={couponCode}
-            onChange={(e) => {
-              setCouponCode(e.currentTarget.value.toUpperCase());
-              setQuote(null);
-            }}
-            dir="ltr"
-            ff="monospace"
-            w={220}
-          />
-          <Button
-            variant="default"
-            disabled={!couponCode.trim() || !chosen.some((v) => items[v.id].packageId)}
-            loading={checkCoupon.isPending}
-            onClick={() => checkCoupon.mutate()}
-          >
-            {t('bookings.applyCoupon')}
-          </Button>
-          {quote && quote.discount > 0 && (
-            <Text c="green" fw={600}>
-              {t('bookings.couponApplied', { amount: formatMoney(quote.discount) })} · {t('bookings.total')}: {formatMoney(quote.total)}{' '}
-              {t('common.jod')}
-            </Text>
-          )}
-        </Group>
-        <Group justify="flex-end" mt="md">
-          <Button disabled={!ready} loading={create.isPending} onClick={() => create.mutate()}>
-            {t('bookings.confirmBooking', { count: chosen.length })}
-          </Button>
-        </Group>
-      </Card>
-    </Stack>
+function SummaryRow({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <Group justify="space-between" wrap="nowrap" gap="sm">
+      <Text size="sm" c="dimmed">
+        {label}
+      </Text>
+      <Text size="sm" fw={500} ta="end" lineClamp={1}>
+        {value}
+      </Text>
+    </Group>
   );
 }
 
@@ -334,20 +493,10 @@ function VehicleItem({
   const { t } = useTranslation();
   const localName = useLocalName();
   const categoryId = vehicle.vehicleCategory.id;
+  const url = availabilityUrl(item, vehicle, point, date);
   const bookablePackages = packages.filter((p) => p.isActive && p.prices.some((x) => x.vehicleCategoryId === categoryId));
   const bookableExtras = extras.filter((e) => e.isActive && e.prices.some((x) => x.vehicleCategoryId === categoryId));
 
-  const url =
-    item.include && item.packageId && point && date
-      ? `/availability${query({
-          date,
-          latitude: point.latitude,
-          longitude: point.longitude,
-          vehicleCategoryId: categoryId,
-          packageId: item.packageId,
-          extraIds: item.extraIds,
-        })}`
-      : null;
   const availability = useQuery({
     queryKey: ['availability', url],
     queryFn: () => api.get<Availability>(url!),
@@ -356,17 +505,25 @@ function VehicleItem({
   });
 
   return (
-    <Card withBorder>
+    <Card
+      withBorder
+      shadow="none"
+      padding="md"
+      style={{
+        backgroundColor: item.include ? 'var(--app-surface)' : 'var(--app-surface-muted)',
+        borderColor: item.include ? 'var(--mantine-primary-color-light-color)' : undefined,
+      }}
+    >
       <Checkbox
         checked={item.include}
         onChange={(e) => onChange({ include: e.currentTarget.checked, startsAt: null })}
         label={
-          <Text fw={600}>
-            <span dir="ltr" style={{ fontFamily: 'monospace' }}>
-              {vehicle.plateNumber}
-            </span>{' '}
-            · {vehicle.make.name} {vehicle.model.name} · {vehicle.color.name}
-          </Text>
+          <Group gap="xs">
+            <Plate value={vehicle.plateNumber} />
+            <Text fw={600} size="sm">
+              {vehicle.make.name} {vehicle.model.name} · {vehicle.color.name}
+            </Text>
+          </Group>
         }
         description={vehicle.vehicleCategory.name}
       />
@@ -404,7 +561,7 @@ function VehicleItem({
                 <Chip.Group multiple={false} value={item.startsAt} onChange={(v) => onChange({ startsAt: v })}>
                   <Group gap={6}>
                     {availability.data.slots.map((slot) => (
-                      <Chip key={slot.startsAt} value={slot.startsAt} size="sm">
+                      <Chip key={slot.startsAt} value={slot.startsAt} size="sm" variant="outline" radius="md">
                         <span dir="ltr">{formatTime(slot.startsAt)}</span>
                       </Chip>
                     ))}
