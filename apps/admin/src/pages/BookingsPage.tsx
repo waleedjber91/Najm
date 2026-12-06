@@ -232,6 +232,7 @@ export function BookingsPage() {
       >
         <DatePickerInput
           type="range"
+          valueFormat="D MMM YYYY"
           aria-label={t('bookings.dates')}
           placeholder={t('bookings.dates')}
           value={[from, to]}

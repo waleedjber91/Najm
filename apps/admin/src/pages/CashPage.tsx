@@ -1,12 +1,26 @@
-import { Anchor, Badge, Card, Grid, Group, Pagination, Select, SimpleGrid, Table, Text, Title } from '@mantine/core';
+import { Anchor, Badge, Button, Chip, Grid, Group, Progress, Select, Stack, Text, Tooltip } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
+import { IconCalendarStats, IconCash, IconReceiptOff, IconUsers } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { api, query } from '../api/client';
 import type { CashPage as CashPageData, CashPayment, CashSummary, Employee } from '../api/types';
-import { PageHeader, QueryState } from '../components/common';
+import {
+  DataTable,
+  EmptyState,
+  ErrorCard,
+  FilterBar,
+  LoadingSkeleton,
+  Money,
+  PageHeader,
+  SectionCard,
+  StatCard,
+  type ActiveFilter,
+  type Column,
+} from '../components/ui';
 import { VoidModal } from '../components/visit';
 import { businessToday, formatDate, formatDateTime, formatMoney } from '../lib/format';
 
@@ -31,23 +45,150 @@ export function CashPage() {
   const listUrl = `/admin/payments/cash${query({ from, to, employeeId, status, page, pageSize })}`;
   const list = useQuery({ queryKey: ['/admin/payments/cash', listUrl], queryFn: () => api.get<CashPageData>(listUrl) });
 
+  const yesterday = dayjs(today).subtract(1, 'day').format('YYYY-MM-DD');
+  const presets = [
+    { value: 'today', label: t('bookings.today'), from: today, to: today },
+    { value: 'yesterday', label: t('payments.yesterday'), from: yesterday, to: yesterday },
+    { value: 'week', label: t('payments.last7Days'), from: dayjs(today).subtract(6, 'day').format('YYYY-MM-DD'), to: today },
+  ];
+  const preset = presets.find((p) => p.from === from && p.to === to)?.value ?? null;
+  const setDates = (value: [string | null, string | null]) => {
+    setRange(value);
+    setPage(1);
+  };
+
+  const active: ActiveFilter[] = [
+    ...(employeeId
+      ? [
+          {
+            key: 'employee',
+            label: employees.data?.find((e) => e.id === employeeId)?.fullName ?? '…',
+            onRemove: () => {
+              setEmployeeId(null);
+              setPage(1);
+            },
+          },
+        ]
+      : []),
+    ...(status
+      ? [
+          {
+            key: 'status',
+            label: status === 'Voided' ? t('payments.voided') : t('payments.confirmed'),
+            onRemove: () => {
+              setStatus(null);
+              setPage(1);
+            },
+          },
+        ]
+      : []),
+  ];
+
+  const columns: Column<CashPayment>[] = [
+    {
+      key: 'receipt',
+      header: t('payments.receipt'),
+      nowrap: true,
+      render: (p) => (
+        <Text size="sm" ff="var(--app-mono)" fw={600} dir="ltr">
+          {p.receiptNumber}
+        </Text>
+      ),
+    },
+    { key: 'at', header: t('payments.collectedAt'), nowrap: true, render: (p) => formatDateTime(p.collectedAt) },
+    {
+      key: 'booking',
+      header: t('bookings.reference'),
+      render: (p) => (
+        <Anchor component={Link} to={`/bookings/${p.bookingId}`} ff="var(--app-mono)" size="sm" fw={600}>
+          {p.bookingReference}
+        </Anchor>
+      ),
+    },
+    { key: 'customer', header: t('bookings.customer'), render: (p) => p.customerName ?? '—' },
+    {
+      key: 'employee',
+      header: t('bookings.employee'),
+      render: (p) => (
+        <>
+          <Text size="sm">{p.employee?.name ?? '—'}</Text>
+          {p.recordedBy === 'Admin' && (
+            <Text size="xs" c="dimmed">
+              {t('payments.byAdmin')}: {p.note}
+            </Text>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'amount',
+      header: t('payments.amount'),
+      align: 'end',
+      nowrap: true,
+      render: (p) => (
+        <Money value={p.amount} currency={p.currency} fw={600} size="sm" td={p.status === 'Voided' ? 'line-through' : undefined} c={p.status === 'Voided' ? 'dimmed' : undefined} />
+      ),
+    },
+    {
+      key: 'status',
+      header: t('common.status'),
+      render: (p) =>
+        p.status === 'Voided' ? (
+          <Tooltip label={p.voidReason ?? ''} disabled={!p.voidReason}>
+            <Badge color="red">{t('payments.voided')}</Badge>
+          </Tooltip>
+        ) : (
+          <Group gap={6} wrap="nowrap">
+            <Badge color="green">{t('payments.confirmed')}</Badge>
+            <Button size="compact-xs" variant="subtle" color="red" onClick={() => setVoiding(p)}>
+              {t('payments.void')}
+            </Button>
+          </Group>
+        ),
+    },
+  ];
+
   return (
     <>
-      <PageHeader title={t('nav.cash')} />
-      <Group align="flex-end" mb="md">
+      <PageHeader title={t('nav.cash')} subtitle={t('payments.subtitle')} />
+
+      <FilterBar
+        presets={
+          <Chip.Group
+            multiple={false}
+            value={preset}
+            onChange={(v) => {
+              const p = presets.find((x) => x.value === v);
+              if (p) setDates([p.from, p.to]);
+            }}
+          >
+            <Group gap={6}>
+              {presets.map((p) => (
+                <Chip key={p.value} value={p.value} size="sm" variant="light">
+                  {p.label}
+                </Chip>
+              ))}
+            </Group>
+          </Chip.Group>
+        }
+        active={active}
+        onClearAll={() => {
+          setEmployeeId(null);
+          setStatus(null);
+          setPage(1);
+        }}
+      >
         <DatePickerInput
           type="range"
-          label={t('bookings.dates')}
+          valueFormat="D MMM YYYY"
+          aria-label={t('bookings.dates')}
           value={range}
-          onChange={(v) => {
-            setRange(v);
-            setPage(1);
-          }}
+          onChange={setDates}
           allowSingleDateInRange
-          w={320}
+          w={260}
         />
         <Select
-          label={t('bookings.employee')}
+          aria-label={t('bookings.employee')}
           data={(employees.data ?? []).map((e) => ({ value: e.id, label: `${e.fullName} (${e.employeeCode})` }))}
           value={employeeId}
           onChange={(v) => {
@@ -56,11 +197,11 @@ export function CashPage() {
           }}
           clearable
           searchable
-          placeholder={t('common.all')}
+          placeholder={`${t('bookings.employee')}: ${t('common.all')}`}
           w={220}
         />
         <Select
-          label={t('common.status')}
+          aria-label={t('common.status')}
           data={[
             { value: 'Confirmed', label: t('payments.confirmed') },
             { value: 'Voided', label: t('payments.voided') },
@@ -71,132 +212,68 @@ export function CashPage() {
             setPage(1);
           }}
           clearable
-          placeholder={t('common.all')}
-          w={160}
+          placeholder={`${t('common.status')}: ${t('common.all')}`}
+          w={170}
         />
-      </Group>
+      </FilterBar>
 
-      <QueryState query={summary}>
-        {(s) => (
-          <Grid mb="md">
-            <Grid.Col span={{ base: 12, md: 4 }}>
-              <SimpleGrid cols={1}>
-                <Card withBorder>
-                  <Text size="sm" c="dimmed">
-                    {t('payments.collected')}
+      {summary.isError ? (
+        <ErrorCard message={summary.error.message} onRetry={() => void summary.refetch()} />
+      ) : !summary.data ? (
+        <LoadingSkeleton kind="cards" />
+      ) : (
+        <Grid gap="md" mb="md">
+          <Grid.Col span={{ base: 12, md: 4 }}>
+            <StatCard
+              label={t('payments.collected')}
+              value={
+                <>
+                  {formatMoney(summary.data.totals.confirmedAmount)}{' '}
+                  <Text span c="dimmed" fz="md" fw={500}>
+                    {t('common.jod')}
                   </Text>
-                  <Text fz={28} fw={700}>
-                    {formatMoney(s.totals.confirmedAmount)} {t('common.jod')}
-                  </Text>
-                  <Text size="sm" c="dimmed">
-                    {t('payments.counts', { count: s.totals.confirmedCount, voided: s.totals.voidedCount })}
-                  </Text>
-                </Card>
-              </SimpleGrid>
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 4 }}>
-              <Card withBorder h="100%">
-                <Title order={6} mb="xs">
-                  {t('payments.byEmployee')}
-                </Title>
-                {s.byEmployee.length === 0 && <Text c="dimmed">—</Text>}
-                {s.byEmployee.map((e) => (
-                  <Group key={e.employeeId} justify="space-between">
-                    <Text size="sm">{e.employee ? `${e.employee.name} (${e.employee.code})` : e.employeeId}</Text>
-                    <Text size="sm" fw={600}>
-                      {formatMoney(e.amount)} · {e.count}
-                    </Text>
-                  </Group>
-                ))}
-              </Card>
-            </Grid.Col>
-            <Grid.Col span={{ base: 12, md: 4 }}>
-              <Card withBorder h="100%">
-                <Title order={6} mb="xs">
-                  {t('payments.byDate')}
-                </Title>
-                {s.byDate.length === 0 && <Text c="dimmed">—</Text>}
-                {s.byDate.map((d) => (
-                  <Group key={d.date} justify="space-between">
-                    <Text size="sm">{formatDate(d.date)}</Text>
-                    <Text size="sm" fw={600}>
-                      {formatMoney(d.amount)} · {d.count}
-                    </Text>
-                  </Group>
-                ))}
-              </Card>
-            </Grid.Col>
-          </Grid>
-        )}
-      </QueryState>
+                </>
+              }
+              icon={<IconCash size={20} />}
+              color="green"
+              hint={t('payments.counts', { count: summary.data.totals.confirmedCount, voided: summary.data.totals.voidedCount })}
+              sparkline={summary.data.byDate.length > 1 ? summary.data.byDate.map((d) => d.amount) : undefined}
+            />
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, md: 4 }}>
+            <SectionCard title={t('payments.byEmployee')} icon={<IconUsers size={18} />} h="100%">
+              <BarList
+                items={summary.data.byEmployee.map((e) => ({
+                  key: e.employeeId,
+                  label: e.employee ? e.employee.name : e.employeeId,
+                  amount: e.amount,
+                  count: e.count,
+                }))}
+              />
+            </SectionCard>
+          </Grid.Col>
+          <Grid.Col span={{ base: 12, md: 4 }}>
+            <SectionCard title={t('payments.byDate')} icon={<IconCalendarStats size={18} />} h="100%">
+              <BarList items={summary.data.byDate.map((d) => ({ key: d.date, label: formatDate(d.date), amount: d.amount, count: d.count }))} />
+            </SectionCard>
+          </Grid.Col>
+        </Grid>
+      )}
 
-      <QueryState query={list} isEmpty={(data) => data.items.length === 0}>
-        {(data) => (
-          <>
-            <Table.ScrollContainer minWidth={900}>
-              <Table verticalSpacing="sm" highlightOnHover>
-                <Table.Thead>
-                  <Table.Tr>
-                    <Table.Th>{t('payments.receipt')}</Table.Th>
-                    <Table.Th>{t('payments.collectedAt')}</Table.Th>
-                    <Table.Th>{t('bookings.reference')}</Table.Th>
-                    <Table.Th>{t('bookings.customer')}</Table.Th>
-                    <Table.Th>{t('bookings.employee')}</Table.Th>
-                    <Table.Th>{t('payments.amount')}</Table.Th>
-                    <Table.Th>{t('common.status')}</Table.Th>
-                  </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                  {data.items.map((p) => (
-                    <Table.Tr key={p.id}>
-                      <Table.Td ff="monospace">{p.receiptNumber}</Table.Td>
-                      <Table.Td>{formatDateTime(p.collectedAt)}</Table.Td>
-                      <Table.Td>
-                        <Anchor component={Link} to={`/bookings/${p.bookingId}`} ff="monospace">
-                          {p.bookingReference}
-                        </Anchor>
-                      </Table.Td>
-                      <Table.Td>{p.customerName ?? '—'}</Table.Td>
-                      <Table.Td>
-                        {p.employee?.name ?? '—'}
-                        {p.recordedBy === 'Admin' && (
-                          <Text size="xs" c="dimmed">
-                            {t('payments.byAdmin')}: {p.note}
-                          </Text>
-                        )}
-                      </Table.Td>
-                      <Table.Td td={p.status === 'Voided' ? 'line-through' : undefined}>
-                        {formatMoney(p.amount)} {p.currency}
-                      </Table.Td>
-                      <Table.Td>
-                        {p.status === 'Voided' ? (
-                          <Badge color="red" variant="light" title={p.voidReason ?? ''}>
-                            {t('payments.voided')}
-                          </Badge>
-                        ) : (
-                          <Group gap={4}>
-                            <Badge color="green" variant="light">
-                              {t('payments.confirmed')}
-                            </Badge>
-                            <Anchor size="xs" c="red" onClick={() => setVoiding(p)}>
-                              {t('payments.void')}
-                            </Anchor>
-                          </Group>
-                        )}
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Table.ScrollContainer>
-            {data.total > pageSize && (
-              <Group justify="flex-end" mt="md">
-                <Pagination value={page} total={Math.ceil(data.total / pageSize)} onChange={setPage} />
-              </Group>
-            )}
-          </>
-        )}
-      </QueryState>
+      {list.isError ? (
+        <ErrorCard message={list.error.message} onRetry={() => void list.refetch()} />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={list.data?.items}
+          rowKey={(p) => p.id}
+          rowStyle={(p) => (p.status === 'Voided' ? { opacity: 0.7 } : undefined)}
+          loading={list.isPending}
+          minWidth={960}
+          empty={<EmptyState icon={<IconReceiptOff size={28} />} title={t('payments.noneInRange')} />}
+          paging={list.data && { page, pageSize, total: list.data.total, onChange: setPage }}
+        />
+      )}
       {voiding && (
         <VoidModal
           payment={voiding}
@@ -205,5 +282,38 @@ export function CashPage() {
         />
       )}
     </>
+  );
+}
+
+/** Amounts as a ranked list with a bar each (the numbers are shown, the bar only compares them). */
+function BarList({ items }: { items: { key: string; label: string; amount: number; count: number }[] }) {
+  const { t } = useTranslation();
+  if (items.length === 0) {
+    return (
+      <Text size="sm" c="dimmed">
+        {t('payments.none')}
+      </Text>
+    );
+  }
+  const max = Math.max(...items.map((i) => i.amount), 1);
+  return (
+    <Stack gap="sm">
+      {items.map((i) => (
+        <div key={i.key}>
+          <Group justify="space-between" wrap="nowrap" gap="xs" mb={4}>
+            <Text size="sm" truncate>
+              {i.label}
+            </Text>
+            <Text size="sm" fw={600} className="tabular" style={{ whiteSpace: 'nowrap' }}>
+              {formatMoney(i.amount)}{' '}
+              <Text span size="xs" c="dimmed" fw={400}>
+                · {i.count}
+              </Text>
+            </Text>
+          </Group>
+          <Progress value={(i.amount / max) * 100} size="sm" color="green" aria-hidden />
+        </div>
+      ))}
+    </Stack>
   );
 }
