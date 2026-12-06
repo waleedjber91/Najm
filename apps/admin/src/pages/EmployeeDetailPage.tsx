@@ -1,7 +1,6 @@
 import {
   ActionIcon,
-  Anchor,
-  Badge,
+  Avatar,
   Button,
   Card,
   Group,
@@ -17,17 +16,28 @@ import {
   Title,
 } from '@mantine/core';
 import { DatePickerInput, TimeInput } from '@mantine/dates';
-import { IconChevronLeft, IconChevronRight, IconCopy, IconPencil, IconPlus, IconTrash, IconX } from '@tabler/icons-react';
+import {
+  IconCalendarOff,
+  IconCalendarTime,
+  IconChevronLeft,
+  IconChevronRight,
+  IconClipboardCheck,
+  IconCopy,
+  IconPencil,
+  IconPlus,
+  IconTrash,
+  IconX,
+} from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { api, query } from '../api/client';
 import type { AttendanceHistory, AttendanceRow, Employee, Shift, Unavailability, WithImpact } from '../api/types';
-import { QueryState, StatusBadge } from '../components/common';
+import { PageHeader, QueryState, StatusBadge } from '../components/ui';
 import { confirmAction, notifyError, notifyImpact, notifySaved } from '../lib/feedback';
-import { businessIso, businessToday, formatDateTime, formatTime, inBusinessTime } from '../lib/format';
+import { businessIso, businessToday, formatDateTime, formatTime, inBusinessTime, initialOf } from '../lib/format';
 import { AttendanceCountsBar, AttendanceForm, AttendanceTable } from './AttendancePage';
 import { EmployeeForm } from './EmployeesPage';
 
@@ -44,59 +54,72 @@ export function EmployeeDetailPage() {
   const [editing, setEditing] = useState(false);
 
   return (
-    <>
-      <Anchor component={Link} to="/employees" size="sm">
-        ← {t('employees.back')}
-      </Anchor>
-      <QueryState query={employee}>
-        {(e) => (
-          <Stack mt="sm">
-            <Group justify="space-between">
-              <Group>
-                <Title order={2}>{e.fullName}</Title>
-                <Badge variant="outline" ff="monospace">
-                  {e.employeeCode}
-                </Badge>
-                <StatusBadge active={e.isActive} />
+    <QueryState query={employee}>
+      {(e) => (
+        <>
+          <PageHeader
+            breadcrumbs={[{ label: t('nav.employees'), to: '/employees' }, { label: e.fullName }]}
+            title={
+              <Group gap="md" wrap="nowrap">
+                <Avatar size={52} radius="xl" color="indigo" variant="light">
+                  {initialOf(e.fullName)}
+                </Avatar>
+                <div>
+                  <Title order={2}>{e.fullName}</Title>
+                  <Group gap="xs">
+                    <Text size="sm" c="dimmed" ff="var(--app-mono)">
+                      {e.employeeCode}
+                    </Text>
+                    <Text size="sm" c="dimmed">
+                      ·
+                    </Text>
+                    <Text size="sm" c="dimmed" dir="ltr" className="tabular">
+                      {e.mobile}
+                    </Text>
+                  </Group>
+                </div>
               </Group>
-              <Group>
-                <Text dir="ltr" c="dimmed">
-                  {e.mobile}
-                </Text>
-                <Button variant="default" leftSection={<IconPencil size={16} />} onClick={() => setEditing(true)}>
-                  {t('common.edit')}
-                </Button>
-              </Group>
-            </Group>
-            <Tabs defaultValue="shifts" keepMounted={false}>
-              <Tabs.List>
-                <Tabs.Tab value="shifts">{t('employees.shifts')}</Tabs.Tab>
-                <Tabs.Tab value="unavailability">{t('employees.unavailability')}</Tabs.Tab>
-                <Tabs.Tab value="attendance">{t('attendance.history')}</Tabs.Tab>
-              </Tabs.List>
-              <Tabs.Panel value="shifts" pt="md">
-                <ShiftsPanel employee={e} />
-              </Tabs.Panel>
-              <Tabs.Panel value="unavailability" pt="md">
-                <UnavailabilityPanel employee={e} />
-              </Tabs.Panel>
-              <Tabs.Panel value="attendance" pt="md">
-                <AttendancePanel employee={e} />
-              </Tabs.Panel>
-            </Tabs>
-            {editing && (
-              <EmployeeForm
-                item={e}
-                onClose={() => {
-                  setEditing(false);
-                  void employee.refetch();
-                }}
-              />
-            )}
-          </Stack>
-        )}
-      </QueryState>
-    </>
+            }
+            badge={<StatusBadge active={e.isActive} />}
+          >
+            <Button variant="default" leftSection={<IconPencil size={16} />} onClick={() => setEditing(true)}>
+              {t('common.edit')}
+            </Button>
+          </PageHeader>
+          <Tabs defaultValue="shifts" keepMounted={false} variant="pills" radius="md">
+            <Tabs.List mb="md">
+              <Tabs.Tab value="shifts" leftSection={<IconCalendarTime size={16} />}>
+                {t('employees.shifts')}
+              </Tabs.Tab>
+              <Tabs.Tab value="unavailability" leftSection={<IconCalendarOff size={16} />}>
+                {t('employees.unavailability')}
+              </Tabs.Tab>
+              <Tabs.Tab value="attendance" leftSection={<IconClipboardCheck size={16} />}>
+                {t('attendance.history')}
+              </Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="shifts">
+              <ShiftsPanel employee={e} />
+            </Tabs.Panel>
+            <Tabs.Panel value="unavailability">
+              <UnavailabilityPanel employee={e} />
+            </Tabs.Panel>
+            <Tabs.Panel value="attendance">
+              <AttendancePanel employee={e} />
+            </Tabs.Panel>
+          </Tabs>
+          {editing && (
+            <EmployeeForm
+              item={e}
+              onClose={() => {
+                setEditing(false);
+                void employee.refetch();
+              }}
+            />
+          )}
+        </>
+      )}
+    </QueryState>
   );
 }
 
@@ -164,9 +187,15 @@ function ShiftsPanel({ employee }: { employee: Employee }) {
               const dayShifts = data.filter((s) => inBusinessTime(s.startsAt).format('YYYY-MM-DD') === day);
               const isToday = day === businessToday();
               return (
-                <Card key={day} withBorder padding="xs" bg={isToday ? 'brand.0' : undefined}>
+                <Card
+                  key={day}
+                  withBorder
+                  padding="xs"
+                  shadow="none"
+                  style={isToday ? { borderColor: 'var(--mantine-primary-color-filled)', boxShadow: '0 0 0 1px var(--mantine-primary-color-filled)' } : undefined}
+                >
                   <Group justify="space-between" mb={6} wrap="nowrap">
-                    <Text size="sm" fw={600}>
+                    <Text size="sm" fw={600} c={isToday ? 'brand' : undefined}>
                       {dayjs(day).format('ddd D/M')}
                     </Text>
                     {employee.isActive && (
@@ -182,31 +211,38 @@ function ShiftsPanel({ employee }: { employee: Employee }) {
                       </Text>
                     )}
                     {dayShifts.map((shift) => (
-                      <Card key={shift.id} padding={6} bg="var(--mantine-primary-color-light)">
-                        <Group justify="space-between" wrap="nowrap" gap={4}>
-                          <Text size="sm" fw={500} dir="ltr">
-                            {formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}
-                          </Text>
-                          <Group gap={0} wrap="nowrap">
-                            <ActionIcon size="sm" variant="subtle" aria-label={t('employees.editShift')} onClick={() => setEditing(shift)}>
-                              <IconPencil size={14} />
-                            </ActionIcon>
-                            <ActionIcon
-                              size="sm"
-                              variant="subtle"
-                              color="red"
-                              aria-label={t('employees.cancelShift')}
-                              onClick={() => confirmAction(t('employees.cancelShiftConfirm'), () => cancel.mutate(shift))}
-                            >
-                              <IconX size={14} />
-                            </ActionIcon>
-                          </Group>
-                        </Group>
+                      <Card
+                        key={shift.id}
+                        padding={8}
+                        shadow="none"
+                        style={{
+                          backgroundColor: 'var(--mantine-color-indigo-light)',
+                          borderColor: 'transparent',
+                          borderInlineStart: '3px solid var(--mantine-color-indigo-filled)',
+                        }}
+                      >
+                        <Text size="sm" fw={600} dir="ltr" ta="start" className="tabular" style={{ whiteSpace: 'nowrap' }}>
+                          {formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}
+                        </Text>
                         {shift.notes && (
-                          <Text size="xs" c="dimmed">
+                          <Text size="xs" c="dimmed" lineClamp={2}>
                             {shift.notes}
                           </Text>
                         )}
+                        <Group gap={0} wrap="nowrap" justify="flex-end" mt={2}>
+                          <ActionIcon size="sm" variant="subtle" color="gray" aria-label={t('employees.editShift')} onClick={() => setEditing(shift)}>
+                            <IconPencil size={14} />
+                          </ActionIcon>
+                          <ActionIcon
+                            size="sm"
+                            variant="subtle"
+                            color="red"
+                            aria-label={t('employees.cancelShift')}
+                            onClick={() => confirmAction(t('employees.cancelShiftConfirm'), () => cancel.mutate(shift))}
+                          >
+                            <IconX size={14} />
+                          </ActionIcon>
+                        </Group>
                       </Card>
                     ))}
                   </Stack>

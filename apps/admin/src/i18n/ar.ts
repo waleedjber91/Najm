@@ -194,6 +194,9 @@ const ar: Translations = {
     updated: 'آخر تحديث',
   },
   employees: {
+    subtitle: '{{active}} نشط من أصل {{total}}. افتح الموظف لإدارة المناوبات والإجازات والحضور.',
+    searchHint: 'الاسم أو الرمز أو الهاتف',
+    noResults: 'لا يوجد موظفون',
     newTitle: 'موظف جديد',
     editTitle: 'تعديل الموظف',
     code: 'رمز الموظف',
@@ -375,6 +378,11 @@ const ar: Translations = {
     chooseLocation: 'اختر الموقع لعرض الأوقات المتاحة.',
   },
   customers: {
+    subtitle: 'ابحث عن العميل برقم الهاتف أو الاسم. يدير العملاء بياناتهم بأنفسهم من التطبيق.',
+    count: '{{count}} عميل',
+    noResults: 'لا يوجد عملاء',
+    noResultsHint: 'تحقق من رقم الهاتف أو جرّب جزءاً من الاسم.',
+    recentBookings: 'أحدث الحجوزات',
     searchHint: 'رقم الهاتف أو الاسم',
     typeMore: 'اكتب 3 أحرف على الأقل',
     joined: 'تاريخ التسجيل',

@@ -192,6 +192,9 @@ const en = {
     updated: 'Updated',
   },
   employees: {
+    subtitle: '{{active}} active of {{total}}. Open an employee for shifts, time off and attendance.',
+    searchHint: 'Name, code or mobile',
+    noResults: 'No employees found',
     newTitle: 'New employee',
     editTitle: 'Edit employee',
     code: 'Employee code',
@@ -373,6 +376,11 @@ const en = {
     chooseLocation: 'Choose a location to see the available times.',
   },
   customers: {
+    subtitle: 'Find a customer by mobile number or name. Customers manage their own details in the app.',
+    count: '{{count}} customer(s)',
+    noResults: 'No customers found',
+    noResultsHint: 'Check the mobile number or try part of the name.',
+    recentBookings: 'Recent bookings',
     searchHint: 'Mobile number or name',
     typeMore: 'Type at least 3 characters',
     joined: 'Joined',

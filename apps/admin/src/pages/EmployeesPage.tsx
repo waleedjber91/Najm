@@ -1,90 +1,98 @@
-import { ActionIcon, Alert, Button, Group, Modal, Stack, Switch, Table, Text, TextInput } from '@mantine/core';
+import { ActionIcon, Alert, Button, Group, Modal, Stack, Switch, Text, TextInput, Tooltip, VisuallyHidden } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconCalendarTime, IconPencil, IconPlus } from '@tabler/icons-react';
+import { IconCalendarTime, IconPencil, IconPlus, IconUsers } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import type { Employee, WithImpact } from '../api/types';
-import { PageHeader, QueryState, StatusBadge } from '../components/common';
+import { DataTable, EmptyState, EntityLink, ErrorCard, FilterBar, PageHeader, StatusBadge, type Column } from '../components/ui';
 import { notifyError, notifyImpact, notifySaved } from '../lib/feedback';
 
 const endpoint = '/admin/employees';
 
 export function EmployeesPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const employees = useQuery({ queryKey: [endpoint], queryFn: () => api.get<Employee[]>(endpoint) });
   const [editing, setEditing] = useState<Employee | 'new' | null>(null);
   const [search, setSearch] = useState('');
   const term = search.trim().toLowerCase();
+  const rows = employees.data?.filter(
+    (e) => !term || e.fullName.toLowerCase().includes(term) || e.employeeCode.toLowerCase().includes(term) || e.mobile.includes(term),
+  );
+  const active = employees.data?.filter((e) => e.isActive).length ?? 0;
+
+  const columns: Column<Employee>[] = [
+    {
+      key: 'name',
+      header: t('employees.fullName'),
+      render: (e) => <EntityLink to={`/employees/${e.id}`} name={e.fullName} sub={e.employeeCode} color="indigo" />,
+    },
+    {
+      key: 'mobile',
+      header: t('employees.mobile'),
+      render: (e) => (
+        <Text size="sm" className="tabular">
+          <span dir="ltr">{e.mobile}</span>
+        </Text>
+      ),
+    },
+    { key: 'status', header: t('common.status'), render: (e) => <StatusBadge active={e.isActive} /> },
+    {
+      key: 'actions',
+      header: <VisuallyHidden>{t('common.actions')}</VisuallyHidden>,
+      align: 'end',
+      width: 96,
+      render: (employee) => (
+        <Group gap={4} wrap="nowrap" justify="flex-end">
+          <Tooltip label={t('employees.shifts')}>
+            <ActionIcon variant="subtle" component={Link} to={`/employees/${employee.id}`} aria-label={t('employees.shifts')}>
+              <IconCalendarTime size={16} />
+            </ActionIcon>
+          </Tooltip>
+          <Tooltip label={t('common.edit')}>
+            <ActionIcon variant="subtle" aria-label={t('common.edit')} onClick={() => setEditing(employee)}>
+              <IconPencil size={16} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+      ),
+    },
+  ];
 
   return (
     <>
-      <PageHeader title={t('nav.employees')}>
-        <TextInput placeholder={t('common.search')} value={search} onChange={(e) => setSearch(e.currentTarget.value)} w={220} />
+      <PageHeader
+        title={t('nav.employees')}
+        subtitle={employees.data ? t('employees.subtitle', { active, total: employees.data.length }) : undefined}
+      >
         <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
           {t('common.add')}
         </Button>
       </PageHeader>
-      <QueryState query={employees} isEmpty={(d) => d.length === 0}>
-        {(data) => (
-          <Table striped highlightOnHover withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('employees.code')}</Table.Th>
-                <Table.Th>{t('employees.fullName')}</Table.Th>
-                <Table.Th>{t('employees.mobile')}</Table.Th>
-                <Table.Th>{t('common.status')}</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {data
-                .filter(
-                  (e) =>
-                    !term ||
-                    e.fullName.toLowerCase().includes(term) ||
-                    e.employeeCode.toLowerCase().includes(term) ||
-                    e.mobile.includes(term),
-                )
-                .map((employee) => (
-                  <Table.Tr key={employee.id}>
-                    <Table.Td>
-                      <Text ff="monospace">{employee.employeeCode}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Text component={Link} to={`/employees/${employee.id}`} fw={500} c="brand">
-                        {employee.fullName}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td dir="ltr" style={{ textAlign: 'start' }}>
-                      {employee.mobile}
-                    </Table.Td>
-                    <Table.Td>
-                      <StatusBadge active={employee.isActive} />
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap={4} wrap="nowrap">
-                        <ActionIcon
-                          variant="subtle"
-                          component={Link}
-                          to={`/employees/${employee.id}`}
-                          aria-label={t('employees.shifts')}
-                        >
-                          <IconCalendarTime size={16} />
-                        </ActionIcon>
-                        <ActionIcon variant="subtle" aria-label={t('common.edit')} onClick={() => setEditing(employee)}>
-                          <IconPencil size={16} />
-                        </ActionIcon>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-            </Table.Tbody>
-          </Table>
-        )}
-      </QueryState>
+      <FilterBar search={{ value: search, onChange: setSearch, placeholder: t('employees.searchHint') }} />
+      {employees.isError ? (
+        <ErrorCard message={employees.error.message} onRetry={() => void employees.refetch()} />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(e) => e.id}
+          onRowClick={(e) => void navigate(`/employees/${e.id}`)}
+          rowLabel={(e) => e.fullName}
+          loading={employees.isPending}
+          minWidth={600}
+          empty={
+            <EmptyState
+              icon={<IconUsers size={28} />}
+              title={t('employees.noResults')}
+              action={term ? undefined : { label: t('common.add'), onClick: () => setEditing('new'), icon: <IconPlus size={16} /> }}
+            />
+          }
+        />
+      )}
       {editing && <EmployeeForm item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </>
   );
