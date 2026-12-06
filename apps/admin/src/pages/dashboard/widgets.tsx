@@ -58,7 +58,7 @@ export function StatusMix({ summary }: { summary: BookingSummary | undefined }) 
       ) : (
         <Group wrap="nowrap" gap="lg" align="center">
           <Box pos="relative" style={{ flex: 'none' }}>
-            <DonutChart data={data} size={132} thickness={18} withTooltip={false} paddingAngle={data.length > 1 ? 2 : 0} aria-hidden />
+            <DonutChart data={data} size={132} thickness={18} withTooltip={false} paddingAngle={data.length > 1 ? 2 : 0} strokeWidth={0} aria-hidden />
             <Stack gap={0} align="center" pos="absolute" inset={0} justify="center" aria-hidden>
               <Text fz={24} fw={700} lh={1} className="tabular">
                 {summary.total}

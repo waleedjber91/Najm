@@ -1,4 +1,4 @@
-import { Grid, SimpleGrid, Stack } from '@mantine/core';
+import { Box, SimpleGrid } from '@mantine/core';
 import { IconAlertTriangle, IconCalendarEvent, IconCash, IconCircleCheck, IconUsers } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -153,20 +153,14 @@ export function DashboardPage() {
         />
       </SimpleGrid>
 
-      <Grid gap="md" mb="md">
-        <Grid.Col span={{ base: 12, lg: 8 }}>
-          <DispatchBoard today={today} attendance={attendance.data} />
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, lg: 4 }}>
-          <Stack gap="md">
-            <StatusMix summary={summary.data} />
-            <NeedsAttentionList
-              page={attention.data}
-              missingShifts={missingAttendance(attendance.data, attendance.dataUpdatedAt)}
-            />
-          </Stack>
-        </Grid.Col>
-      </Grid>
+      {/* The dispatch board gets the full width: it is the main working view. */}
+      <Box mb="md">
+        <DispatchBoard today={today} attendance={attendance.data} />
+      </Box>
+      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md" mb="md">
+        <StatusMix summary={summary.data} />
+        <NeedsAttentionList page={attention.data} missingShifts={missingAttendance(attendance.data, attendance.dataUpdatedAt)} />
+      </SimpleGrid>
 
       <LastSevenDays report={report.data} isError={report.isError} onRetry={() => void report.refetch()} />
     </>
