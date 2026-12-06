@@ -1,0 +1,108 @@
+.navbar {
+  background-color: var(--app-nav-bg);
+  border-inline-end: 1px solid var(--app-border);
+}
+
+.brand {
+  min-height: 60px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.header {
+  background-color: color-mix(in srgb, var(--app-page-bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.main {
+  background-color: var(--app-page-bg);
+  min-height: 100vh;
+}
+
+.page {
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+.groupLabel {
+  font-weight: 600;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--mantine-color-dimmed);
+}
+
+/* An active page: tinted background and a gold edge on the start side. */
+.item {
+  position: relative;
+  border-radius: var(--mantine-radius-md);
+  color: var(--mantine-color-text);
+}
+
+.item[data-active] {
+  background-color: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-light-color);
+  font-weight: 600;
+}
+
+.item[data-active]::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background-color: var(--app-gold);
+}
+
+.iconItem {
+  width: 44px;
+  height: 40px;
+  border-radius: var(--mantine-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  color: var(--mantine-color-dimmed);
+}
+
+.iconItem:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.iconItem[data-active] {
+  background-color: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-light-color);
+}
+
+.iconItem[data-active]::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -6px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background-color: var(--app-gold);
+}
+
+.searchButton {
+  height: 34px;
+  min-width: 260px;
+  padding-inline: 10px;
+  border-radius: var(--mantine-radius-md);
+  border: 1px solid var(--app-border);
+  background-color: var(--app-surface);
+  color: var(--mantine-color-dimmed);
+}
+
+.searchButton:hover {
+  border-color: var(--mantine-color-default-border);
+}
+
+.kbd {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--app-border);
+  color: var(--mantine-color-dimmed);
+}

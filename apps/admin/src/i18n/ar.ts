@@ -1,7 +1,25 @@
 import type { Translations } from './en';
 
 const ar: Translations = {
-  app: { menu: 'القائمة', admin: 'الإدارة', language: 'English', signOut: 'تسجيل الخروج' },
+  app: {
+    menu: 'القائمة',
+    admin: 'الإدارة',
+    language: 'English',
+    signOut: 'تسجيل الخروج',
+    search: 'ابحث أو انتقل إلى…',
+    searchPlaceholder: 'اسم صفحة، أو رقم حجز أو لوحة أو هاتف',
+    findBooking: 'ابحث عن الحجز «{{query}}»',
+    findBookingHint: 'البحث في الحجوزات برقم الحجز أو اللوحة أو الهاتف',
+    nothingFound: 'لا توجد صفحة مطابقة',
+    darkMode: 'الوضع الداكن',
+    lightMode: 'الوضع الفاتح',
+    account: 'الحساب',
+    signedInAs: 'مسجّل الدخول باسم',
+    collapseMenu: 'طي القائمة',
+    expandMenu: 'توسيع القائمة',
+    details: 'التفاصيل',
+    new: 'جديد',
+  },
   nav: {
     bookings: 'الحجوزات',
     cash: 'التحصيل النقدي',
