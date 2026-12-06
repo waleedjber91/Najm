@@ -11,9 +11,11 @@ import {
   Paper,
   Stack,
   Switch,
-  Table,
   Text,
   TextInput,
+  Tooltip,
+  VisuallyHidden,
+  ColorSwatch,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { IconCar, IconPencil, IconPlus, IconTrash, IconUpload } from '@tabler/icons-react';
@@ -22,7 +24,8 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, apiUrl } from '../api/client';
 import type { Lookup, LookupBody } from '../api/types';
-import { PageHeader, QueryState, StatusBadge } from '../components/common';
+import { DataTable, EmptyState, ErrorCard, FilterBar, PageHeader, StatusBadge, type Column } from '../components/ui';
+import { colorSwatch } from '../lib/colors';
 import { notifyError, notifySaved } from '../lib/feedback';
 
 const maxLogoBytes = 512 * 1024;
@@ -45,61 +48,136 @@ export function LogoThumb({ url, size = 36 }: { url?: string | null; size?: numb
 /**
  * Generic list for simple bilingual lookups: service categories, vehicle categories, makes, colors.
  * With `logos` (vehicle makes) each item can also have a logo picture, shown next to the car in the apps.
+ * With `swatches` (colors) each name gets a colour sample.
  */
-export function LookupPage({ endpoint, titleKey, logos = false }: { endpoint: string; titleKey: string; logos?: boolean }) {
+export function LookupPage({
+  endpoint,
+  titleKey,
+  logos = false,
+  swatches = false,
+}: {
+  endpoint: string;
+  titleKey: string;
+  logos?: boolean;
+  swatches?: boolean;
+}) {
   const { t } = useTranslation();
   const items = useQuery({ queryKey: [endpoint], queryFn: () => api.get<Lookup[]>(endpoint) });
   const [editing, setEditing] = useState<Lookup | 'new' | null>(null);
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLowerCase();
+  const rows = items.data?.filter((i) => !term || i.nameEn.toLowerCase().includes(term) || i.nameAr.includes(term));
+
+  const columns: Column<Lookup>[] = [
+    ...(logos
+      ? [
+          {
+            key: 'logo',
+            header: t('lookups.logo'),
+            width: 72,
+            render: (item: Lookup) => <LogoThumb url={item.logoUrl} size={40} />,
+          },
+        ]
+      : []),
+    {
+      key: 'nameAr',
+      header: t('common.nameAr'),
+      render: (item) => (
+        <Group gap="sm" wrap="nowrap">
+          {swatches && <Swatch nameEn={item.nameEn} />}
+          <Text size="sm" fw={500} dir="rtl">
+            {item.nameAr}
+          </Text>
+        </Group>
+      ),
+    },
+    {
+      key: 'nameEn',
+      header: t('common.nameEn'),
+      render: (item) => (
+        <Text size="sm" dir="ltr">
+          {item.nameEn}
+        </Text>
+      ),
+    },
+    { key: 'sort', header: t('common.sortOrder'), align: 'end', width: 110, render: (item) => item.sortOrder },
+    { key: 'status', header: t('common.status'), width: 130, render: (item) => <StatusBadge active={item.isActive} /> },
+    {
+      key: 'edit',
+      header: <VisuallyHidden>{t('common.actions')}</VisuallyHidden>,
+      align: 'end',
+      width: 64,
+      render: (item) => (
+        <Tooltip label={t('common.edit')}>
+          <ActionIcon variant="subtle" aria-label={`${t('common.edit')}: ${item.nameEn}`} onClick={() => setEditing(item)}>
+            <IconPencil size={16} />
+          </ActionIcon>
+        </Tooltip>
+      ),
+    },
+  ];
 
   return (
     <>
-      <PageHeader title={t(titleKey)}>
+      <PageHeader title={t(titleKey)} subtitle={logos ? t('lookups.logosSubtitle') : undefined}>
         <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
           {t('common.add')}
         </Button>
       </PageHeader>
-      <QueryState query={items} isEmpty={(d) => d.length === 0}>
-        {(data) => (
-          <Table striped highlightOnHover withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                {logos && <Table.Th w={64}>{t('lookups.logo')}</Table.Th>}
-                <Table.Th>{t('common.nameAr')}</Table.Th>
-                <Table.Th>{t('common.nameEn')}</Table.Th>
-                <Table.Th>{t('common.sortOrder')}</Table.Th>
-                <Table.Th>{t('common.status')}</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {data.map((item) => (
-                <Table.Tr key={item.id}>
-                  {logos && (
-                    <Table.Td>
-                      <LogoThumb url={item.logoUrl} />
-                    </Table.Td>
-                  )}
-                  <Table.Td>{item.nameAr}</Table.Td>
-                  <Table.Td>{item.nameEn}</Table.Td>
-                  <Table.Td>{item.sortOrder}</Table.Td>
-                  <Table.Td>
-                    <StatusBadge active={item.isActive} />
-                  </Table.Td>
-                  <Table.Td>
-                    <ActionIcon variant="subtle" aria-label={t('common.edit')} onClick={() => setEditing(item)}>
-                      <IconPencil size={16} />
-                    </ActionIcon>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        )}
-      </QueryState>
+      {(items.data?.length ?? 0) > 8 && <FilterBar search={{ value: search, onChange: setSearch }} />}
+      {items.isError ? (
+        <ErrorCard message={items.error.message} onRetry={() => void items.refetch()} />
+      ) : (
+        <DataTable
+          columns={columns}
+          rows={rows}
+          rowKey={(item) => item.id}
+          onRowClick={setEditing}
+          rowLabel={(item) => `${t('common.edit')}: ${item.nameEn}`}
+          rowStyle={(item) => (item.isActive ? undefined : { opacity: 0.65 })}
+          loading={items.isPending}
+          minWidth={560}
+          toolbar={
+            items.data && (
+              <Text size="sm" c="dimmed">
+                {t('lookups.count', { count: items.data.length })}
+              </Text>
+            )
+          }
+          empty={
+            <EmptyState
+              title={t('common.empty')}
+              action={
+                term ? undefined : { label: t('common.add'), onClick: () => setEditing('new'), icon: <IconPlus size={16} /> }
+              }
+            />
+          }
+        />
+      )}
       {editing && (
-        <LookupForm endpoint={endpoint} item={editing === 'new' ? null : editing} logos={logos} onClose={() => setEditing(null)} />
+        <LookupForm
+          endpoint={endpoint}
+          item={editing === 'new' ? null : editing}
+          logos={logos}
+          onClose={() => setEditing(null)}
+        />
       )}
     </>
+  );
+}
+
+/** A colour sample for a vehicle colour name (nothing when the name is not a known colour). */
+function Swatch({ nameEn }: { nameEn: string }) {
+  const hex = colorSwatch(nameEn);
+  return (
+    <ColorSwatch
+      color={hex ?? 'transparent'}
+      size={22}
+      radius="xl"
+      withShadow={false}
+      aria-hidden
+      style={{ border: '1px solid var(--mantine-color-default-border)', visibility: hex ? 'visible' : 'hidden', flex: 'none' }}
+    />
   );
 }
 

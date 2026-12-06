@@ -9,20 +9,24 @@ import {
   SimpleGrid,
   Stack,
   Switch,
-  Table,
   Text,
+  Box,
+  Card,
+  Center,
+  Chip,
+  Image,
   TextInput,
   Textarea,
 } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconCheck, IconPackage, IconPencil, IconPlus, IconSparkles, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { Lookup, Package, PackageBody } from '../api/types';
-import { PageHeader, QueryState, StatusBadge } from '../components/common';
-import { PriceRange, PricesEditor } from '../components/PricesEditor';
+import { EmptyState, ErrorCard, LoadingSkeleton, PageHeader, StatusBadge } from '../components/ui';
+import { PriceChips, PricesEditor } from '../components/PricesEditor';
 import { notifyError, notifySaved } from '../lib/feedback';
 import { useLocalName } from '../lib/format';
 
@@ -39,63 +43,62 @@ export function PackagesPage() {
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [editing, setEditing] = useState<Package | 'new' | null>(null);
   const categoryName = (id: string) => localName(categories.data?.find((c) => c.id === id));
+  const shown = (packages.data ?? []).filter((p) => !categoryFilter || p.categoryId === categoryFilter);
 
   return (
     <>
-      <PageHeader title={t('nav.packages')}>
-        <Select
-          placeholder={t('catalog.category')}
-          data={(categories.data ?? []).map((c) => ({ value: c.id, label: localName(c) }))}
-          value={categoryFilter}
-          onChange={setCategoryFilter}
-          clearable
-          w={200}
-        />
+      <PageHeader title={t('nav.packages')} subtitle={t('catalog.packagesSubtitle')}>
         <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
           {t('common.add')}
         </Button>
       </PageHeader>
-      <QueryState query={packages} isEmpty={(d) => d.length === 0}>
-        {(data) => (
-          <Table striped highlightOnHover withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('common.name')}</Table.Th>
-                <Table.Th>{t('catalog.category')}</Table.Th>
-                <Table.Th>{t('catalog.price')}</Table.Th>
-                <Table.Th>{t('common.status')}</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {data
-                .filter((p) => !categoryFilter || p.categoryId === categoryFilter)
-                .map((item) => (
-                  <Table.Tr key={item.id}>
-                    <Table.Td>
-                      <Text fw={500}>{localName(item)}</Text>
-                      <Text size="xs" c="dimmed">
-                        {item.features.length > 0 && `${item.features.length} ${t('catalog.features')}`}
-                      </Text>
-                    </Table.Td>
-                    <Table.Td>{categoryName(item.categoryId)}</Table.Td>
-                    <Table.Td>
-                      <PriceRange prices={item.prices} />
-                    </Table.Td>
-                    <Table.Td>
-                      <StatusBadge active={item.isActive} />
-                    </Table.Td>
-                    <Table.Td>
-                      <ActionIcon variant="subtle" aria-label={t('common.edit')} onClick={() => setEditing(item)}>
-                        <IconPencil size={16} />
-                      </ActionIcon>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
-            </Table.Tbody>
-          </Table>
-        )}
-      </QueryState>
+      {(categories.data?.length ?? 0) > 1 && (
+        <Chip.Group
+          multiple={false}
+          value={categoryFilter ?? 'all'}
+          onChange={(v) => setCategoryFilter(v === 'all' ? null : (v as string))}
+        >
+          <Group gap={6} mb="md">
+            <Chip value="all" size="sm" variant="light">
+              {t('common.all')}
+            </Chip>
+            {(categories.data ?? []).map((c) => (
+              <Chip key={c.id} value={c.id} size="sm" variant="light">
+                {localName(c)}
+              </Chip>
+            ))}
+          </Group>
+        </Chip.Group>
+      )}
+      {packages.isError ? (
+        <ErrorCard message={packages.error.message} onRetry={() => void packages.refetch()} />
+      ) : packages.isPending ? (
+        <LoadingSkeleton kind="cards" />
+      ) : shown.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<IconPackage size={28} />}
+            title={t('catalog.noPackages')}
+            action={{ label: t('common.add'), onClick: () => setEditing('new'), icon: <IconPlus size={16} /> }}
+          />
+        </Card>
+      ) : (
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+          {shown.map((item) => (
+            <CatalogCard
+              key={item.id}
+              name={localName(item)}
+              description={localName({ nameEn: item.descriptionEn ?? '', nameAr: item.descriptionAr ?? '' })}
+              imageUrl={item.imageUrl}
+              badge={categoryName(item.categoryId)}
+              active={item.isActive}
+              features={item.features.map((f) => localName({ nameEn: f.en, nameAr: f.ar }))}
+              prices={item.prices}
+              onEdit={() => setEditing(item)}
+            />
+          ))}
+        </SimpleGrid>
+      )}
       {editing && (
         <PackageForm
           item={editing === 'new' ? null : editing}
@@ -104,6 +107,83 @@ export function PackagesPage() {
         />
       )}
     </>
+  );
+}
+
+/** A package or extra as a card: picture, name, status, features and the price per vehicle category. */
+export function CatalogCard({
+  name,
+  description,
+  imageUrl,
+  badge,
+  active,
+  features = [],
+  prices,
+  onEdit,
+}: {
+  name: string;
+  description?: string;
+  imageUrl?: string | null;
+  badge?: string;
+  active: boolean;
+  features?: string[];
+  prices: Package['prices'];
+  onEdit: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Card padding="md" style={{ display: 'flex', flexDirection: 'column', opacity: active ? 1 : 0.75 }}>
+      <Card.Section>
+        {imageUrl ? (
+          <Image src={imageUrl} h={140} alt="" />
+        ) : (
+          <Center h={96} style={{ background: 'var(--mantine-primary-color-light)' }}>
+            <IconSparkles size={36} color="var(--mantine-primary-color-light-color)" aria-hidden />
+          </Center>
+        )}
+      </Card.Section>
+      <Group justify="space-between" mt="md" wrap="nowrap" align="flex-start">
+        <Stack gap={2} style={{ minWidth: 0 }}>
+          <Text fw={700} size="lg" lineClamp={1}>
+            {name}
+          </Text>
+          {badge && (
+            <Text size="xs" c="dimmed">
+              {badge}
+            </Text>
+          )}
+        </Stack>
+        <StatusBadge active={active} />
+      </Group>
+      {description && (
+        <Text size="sm" c="dimmed" mt="xs" lineClamp={2}>
+          {description}
+        </Text>
+      )}
+      {features.length > 0 && (
+        <Stack gap={4} mt="sm">
+          {features.slice(0, 4).map((f, i) => (
+            <Group key={i} gap={6} wrap="nowrap">
+              <IconCheck size={14} color="var(--mantine-color-green-filled)" aria-hidden style={{ flex: 'none' }} />
+              <Text size="sm" lineClamp={1}>
+                {f}
+              </Text>
+            </Group>
+          ))}
+          {features.length > 4 && (
+            <Text size="xs" c="dimmed">
+              {t('catalog.moreFeatures', { count: features.length - 4 })}
+            </Text>
+          )}
+        </Stack>
+      )}
+      <Box mt="md" pt="sm" style={{ borderTop: '1px solid var(--app-border)', marginTop: 'auto' }}>
+        <PriceChips prices={prices} />
+      </Box>
+      <Button variant="light" mt="md" leftSection={<IconPencil size={16} />} onClick={onEdit} fullWidth>
+        {t('common.edit')}
+      </Button>
+    </Card>
   );
 }
 
@@ -185,7 +265,13 @@ function PackageForm({ item, categories, onClose }: { item: Package | null; cate
                 style={{ flex: 1 }}
                 {...form.getInputProps(`features.${index}.en`)}
               />
-              <ActionIcon variant="subtle" color="red" mb={6} aria-label={t('common.remove')} onClick={() => form.removeListItem('features', index)}>
+              <ActionIcon
+                variant="subtle"
+                color="red"
+                mb={6}
+                aria-label={t('common.remove')}
+                onClick={() => form.removeListItem('features', index)}
+              >
                 <IconTrash size={16} />
               </ActionIcon>
             </Group>

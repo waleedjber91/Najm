@@ -95,7 +95,7 @@ const router = createBrowserRouter([
       },
       { path: 'vehicles/makes', element: <LookupPage key="makes" endpoint="/admin/vehicle-makes" titleKey="nav.makes" logos /> },
       { path: 'vehicles/models', element: <VehicleModelsPage /> },
-      { path: 'vehicles/colors', element: <LookupPage key="colors" endpoint="/admin/vehicle-colors" titleKey="nav.colors" /> },
+      { path: 'vehicles/colors', element: <LookupPage key="colors" endpoint="/admin/vehicle-colors" titleKey="nav.colors" swatches /> },
       { path: 'service-areas', element: <ServiceAreasPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

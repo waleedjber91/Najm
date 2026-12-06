@@ -1,13 +1,14 @@
-import { ActionIcon, Button, Divider, Group, Modal, NumberInput, SimpleGrid, Stack, Switch, Table, TextInput, Textarea } from '@mantine/core';
+import { Button, Card, Divider, Group, Modal, NumberInput, SimpleGrid, Stack, Switch, TextInput, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
-import { IconPencil, IconPlus } from '@tabler/icons-react';
+import { IconPlus, IconSparkles } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import type { Extra, ExtraBody } from '../api/types';
-import { PageHeader, QueryState, StatusBadge } from '../components/common';
-import { PriceRange, PricesEditor } from '../components/PricesEditor';
+import { EmptyState, ErrorCard, LoadingSkeleton, PageHeader } from '../components/ui';
+import { PricesEditor } from '../components/PricesEditor';
+import { CatalogCard } from './PackagesPage';
 import { notifyError, notifySaved } from '../lib/feedback';
 import { useLocalName } from '../lib/format';
 
@@ -21,43 +22,37 @@ export function ExtrasPage() {
 
   return (
     <>
-      <PageHeader title={t('nav.extras')}>
+      <PageHeader title={t('nav.extras')} subtitle={t('catalog.extrasSubtitle')}>
         <Button leftSection={<IconPlus size={16} />} onClick={() => setEditing('new')}>
           {t('common.add')}
         </Button>
       </PageHeader>
-      <QueryState query={extras} isEmpty={(d) => d.length === 0}>
-        {(data) => (
-          <Table striped highlightOnHover withTableBorder>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('common.name')}</Table.Th>
-                <Table.Th>{t('catalog.price')}</Table.Th>
-                <Table.Th>{t('common.status')}</Table.Th>
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {data.map((item) => (
-                <Table.Tr key={item.id}>
-                  <Table.Td>{localName(item)}</Table.Td>
-                  <Table.Td>
-                    <PriceRange prices={item.prices} />
-                  </Table.Td>
-                  <Table.Td>
-                    <StatusBadge active={item.isActive} />
-                  </Table.Td>
-                  <Table.Td>
-                    <ActionIcon variant="subtle" aria-label={t('common.edit')} onClick={() => setEditing(item)}>
-                      <IconPencil size={16} />
-                    </ActionIcon>
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        )}
-      </QueryState>
+      {extras.isError ? (
+        <ErrorCard message={extras.error.message} onRetry={() => void extras.refetch()} />
+      ) : extras.isPending ? (
+        <LoadingSkeleton kind="cards" />
+      ) : extras.data.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<IconSparkles size={28} />}
+            title={t('catalog.noExtras')}
+            action={{ label: t('common.add'), onClick: () => setEditing('new'), icon: <IconPlus size={16} /> }}
+          />
+        </Card>
+      ) : (
+        <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+          {extras.data.map((item) => (
+            <CatalogCard
+              key={item.id}
+              name={localName(item)}
+              description={localName({ nameEn: item.descriptionEn ?? '', nameAr: item.descriptionAr ?? '' })}
+              active={item.isActive}
+              prices={item.prices}
+              onEdit={() => setEditing(item)}
+            />
+          ))}
+        </SimpleGrid>
+      )}
       {editing && <ExtraForm item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </>
   );
