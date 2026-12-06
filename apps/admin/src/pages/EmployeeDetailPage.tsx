@@ -182,7 +182,7 @@ function ShiftsPanel({ employee }: { employee: Employee }) {
                       </Text>
                     )}
                     {dayShifts.map((shift) => (
-                      <Card key={shift.id} padding={6} bg="brand.1">
+                      <Card key={shift.id} padding={6} bg="var(--mantine-primary-color-light)">
                         <Group justify="space-between" wrap="nowrap" gap={4}>
                           <Text size="sm" fw={500} dir="ltr">
                             {formatTime(shift.startsAt)}–{formatTime(shift.endsAt)}

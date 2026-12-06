@@ -40,3 +40,9 @@ export function businessToday(): string {
 export function formatMoney(value: number) {
   return value.toFixed(3);
 }
+
+/** First letter of a name for an avatar ("?" when there is no name). */
+export function initialOf(name: string | null | undefined): string {
+  const trimmed = name?.trim();
+  return trimmed ? Array.from(trimmed)[0].toUpperCase() : '?';
+}

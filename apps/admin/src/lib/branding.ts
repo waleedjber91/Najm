@@ -10,7 +10,7 @@ export const brandingKey = ['/branding'];
 /** Built-in branding, used until the server's arrives (and if it cannot be loaded). */
 export const defaultBranding: Branding = {
   appName: brand.name,
-  primaryColor: '#0B5FFF',
+  primaryColor: '#0B1F3A',
   logoUrl: null,
   defaultLanguage: 'ar',
   updatedAt: null,

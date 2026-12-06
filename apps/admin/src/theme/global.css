@@ -1,0 +1,11 @@
+/* Page-level defaults that Mantine's theme does not cover. */
+body {
+  background-color: var(--app-page-bg);
+  font-feature-settings: 'kern';
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Aligned digits wherever numbers are compared. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

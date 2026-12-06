@@ -1,0 +1,27 @@
+.scroll {
+  overflow-x: auto;
+}
+
+/* On wide screens the table fits, so the header can stick to the page while it scrolls. */
+@media (min-width: 75em) {
+  .scroll {
+    overflow-x: visible;
+  }
+}
+
+.row {
+  cursor: pointer;
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -2px;
+}
+
+.head {
+  background-color: var(--app-surface);
+}
+
+.footer {
+  border-top: 1px solid var(--app-border);
+}

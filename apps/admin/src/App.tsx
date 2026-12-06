@@ -1,4 +1,4 @@
-import { DirectionProvider, MantineProvider, createTheme, useDirection } from '@mantine/core';
+import { DirectionProvider, MantineProvider, localStorageColorSchemeManager, useDirection } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
@@ -10,7 +10,8 @@ import { ApiError } from './api/client';
 import { useSession } from './auth/auth';
 import { ErrorBoundary, NotFoundPage } from './components/errors';
 import { AdminLayout } from './layout/AdminLayout';
-import { shadesOf, useBranding } from './lib/branding';
+import { useBranding } from './lib/branding';
+import { buildTheme, cssVariablesResolver } from './theme/theme';
 import { AttendancePage } from './pages/AttendancePage';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { BrandingPage } from './pages/BrandingPage';
@@ -36,8 +37,8 @@ import { SchedulingPage } from './pages/SchedulingPage';
 import { ServiceAreasPage } from './pages/ServiceAreasPage';
 import { VehicleModelsPage } from './pages/VehicleModelsPage';
 
-const fontFamily =
-  '-apple-system, BlinkMacSystemFont, "Segoe UI", "Geeza Pro", "Noto Sans Arabic", Tahoma, Roboto, sans-serif';
+/** Light/dark choice, remembered under Mantine's default key (also read by the script in index.html). */
+const colorSchemeManager = localStorageColorSchemeManager({ key: 'mantine-color-scheme-value' });
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -112,17 +113,19 @@ function DirectionSync({ dir }: { dir: 'rtl' | 'ltr' }) {
 function ThemedApp({ dir }: { dir: 'rtl' | 'ltr' }) {
   const { i18n } = useTranslation();
   const branding = useBranding();
-  const theme = useMemo(
-    () => createTheme({ primaryColor: 'brand', colors: { brand: shadesOf(branding.primaryColor) }, fontFamily, defaultRadius: 'md' }),
-    [branding.primaryColor],
-  );
+  const theme = useMemo(() => buildTheme(branding.primaryColor), [branding.primaryColor]);
 
   useEffect(() => {
     document.title = `${branding.appName[i18n.language === 'ar' ? 'ar' : 'en']} · ${i18n.t('app.admin')}`;
   }, [branding.appName, i18n, i18n.language]);
 
   return (
-    <MantineProvider theme={theme}>
+    <MantineProvider
+      theme={theme}
+      defaultColorScheme="light"
+      colorSchemeManager={colorSchemeManager}
+      cssVariablesResolver={cssVariablesResolver}
+    >
       <DatesProvider settings={{ locale: i18n.language, firstDayOfWeek: 6 }}>
         <ModalsProvider>
           <Notifications position="top-center" />
