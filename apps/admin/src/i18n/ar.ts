@@ -48,6 +48,8 @@ const ar: Translations = {
     contact: 'تواصل معنا',
   },
   common: {
+    unsavedChanges: 'لديك تغييرات غير محفوظة',
+    allSaved: 'تم حفظ كل التغييرات',
     add: 'إضافة',
     edit: 'تعديل',
     save: 'حفظ',
@@ -229,6 +231,8 @@ const ar: Translations = {
     back: 'كل الموظفين',
   },
   scheduling: {
+    subtitle: 'ساعات العمل وقواعد الحجز وافتراضات التنقل المستخدمة لعرض المواعيد، إضافة إلى أيام الإغلاق وقواعد الزيارة.',
+    closed: 'مغلق',
     hours: 'ساعات العمل',
     day: 'اليوم',
     open: 'مفتوح',
@@ -258,6 +262,14 @@ const ar: Translations = {
     deleteClosureConfirm: 'حذف هذا الإغلاق؟',
   },
   availability: {
+    service: 'المركبة والخدمة',
+    needed: 'اختر موقعاً على الخريطة وفئة المركبة والباقة.',
+    slotCount: 'المواعيد',
+    duration: 'المدة',
+    price: 'السعر',
+    morning: 'صباحاً',
+    afternoon: 'بعد الظهر',
+    evening: 'مساءً',
     title: 'فحص المواعيد المتاحة',
     hint: 'اعرض المواعيد التي ستظهر للعميل لموقع وخدمة معينين.',
     location: 'الموقع',
@@ -545,6 +557,10 @@ const ar: Translations = {
     branding: 'الهوية',
   },
   attendance: {
+    subtitle: 'كل مناوبات اليوم. سجّل الحضور، وعدّل السجل مع ذكر السبب.',
+    previousDay: 'اليوم السابق',
+    nextDay: 'اليوم التالي',
+    noShifts: 'لا مناوبات في هذا اليوم.',
     title: 'الحضور',
     date: 'التاريخ',
     employee: 'الموظف',

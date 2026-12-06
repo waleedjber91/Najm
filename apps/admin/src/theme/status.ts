@@ -8,9 +8,13 @@ import {
   IconMapPin,
   IconSparkles,
   IconUserOff,
+  IconUserCheck,
+  IconClockExclamation,
+  IconUserX,
+  IconUserQuestion,
   type Icon,
 } from '@tabler/icons-react';
-import type { BookingStatus } from '../api/types';
+import type { AttendanceStatus, BookingStatus } from '../api/types';
 
 export type PaymentStatus = 'Unpaid' | 'Paid';
 
@@ -56,4 +60,12 @@ export const attention: StatusStyle = { color: 'orange', icon: IconAlertTriangle
 export const activeStatus = {
   active: { color: 'green', labelKey: 'common.active' },
   inactive: { color: 'gray', labelKey: 'common.inactive' },
+};
+
+/** Attendance of a shift. */
+export const attendanceStatus: Record<AttendanceStatus, StatusStyle> = {
+  Present: { color: 'green', icon: IconUserCheck, labelKey: 'attendance.statuses.Present' },
+  Late: { color: 'orange', icon: IconClockExclamation, labelKey: 'attendance.statuses.Late' },
+  Absent: { color: 'red', icon: IconUserX, labelKey: 'attendance.statuses.Absent' },
+  Excused: { color: 'gray', icon: IconUserQuestion, labelKey: 'attendance.statuses.Excused' },
 };

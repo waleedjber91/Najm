@@ -1,13 +1,13 @@
-import { ActionIcon, Button, Card, Grid, Group, Modal, NumberInput, Stack, Switch, Table, Text, TextInput, Title } from '@mantine/core';
+import { ActionIcon, Box, Button, Card, Grid, Group, Modal, NumberInput, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { DatePickerInput, TimeInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconCalendarOff, IconCalendarTime, IconClockHour4, IconPlus, IconRoute, IconShieldCheck, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import { daysOfWeek, type Closure, type SchedulingSettings, type ServiceSettings } from '../api/types';
-import { PageHeader, QueryState } from '../components/common';
+import { EmptyState, PageHeader, QueryState, SectionCard } from '../components/ui';
 import { confirmAction, notifyError, notifySaved } from '../lib/feedback';
 import { businessToday, formatDate } from '../lib/format';
 
@@ -22,7 +22,7 @@ export function SchedulingPage() {
 
   return (
     <>
-      <PageHeader title={t('nav.scheduling')} />
+      <PageHeader title={t('nav.scheduling')} subtitle={t('scheduling.subtitle')} />
       <Grid>
         <Grid.Col span={{ base: 12, lg: 8 }}>
           <QueryState query={settings}>{(data) => <SettingsForm initial={data} />}</QueryState>
@@ -67,42 +67,43 @@ function SettingsForm({ initial }: { initial: SchedulingSettings }) {
   return (
     <form onSubmit={form.onSubmit((values) => save.mutate(values))}>
       <Stack>
-        <Card withBorder>
-          <Title order={4} mb="sm">
-            {t('scheduling.hours')}
-          </Title>
-          <Table>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('scheduling.day')}</Table.Th>
-                <Table.Th>{t('scheduling.open')}</Table.Th>
-                <Table.Th>{t('scheduling.opensAt')}</Table.Th>
-                <Table.Th>{t('scheduling.closesAt')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {form.values.weeklyHours.map((hours, index) => (
-                <Table.Tr key={hours.day}>
-                  <Table.Td>{t(`days.${hours.day}`)}</Table.Td>
-                  <Table.Td>
-                    <Switch {...form.getInputProps(`weeklyHours.${index}.isOpen`, { type: 'checkbox' })} />
-                  </Table.Td>
-                  <Table.Td>
-                    <TimeInput disabled={!hours.isOpen} {...form.getInputProps(`weeklyHours.${index}.opensAt`)} />
-                  </Table.Td>
-                  <Table.Td>
-                    <TimeInput disabled={!hours.isOpen} {...form.getInputProps(`weeklyHours.${index}.closesAt`)} />
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Card>
+        <SectionCard title={t('scheduling.hours')} icon={<IconClockHour4 size={18} />}>
+          <Stack gap={0}>
+            {form.values.weeklyHours.map((hours, index) => (
+              <Group
+                key={hours.day}
+                gap="md"
+                wrap="wrap"
+                py="xs"
+                style={{ borderTop: index === 0 ? undefined : '1px solid var(--app-border)' }}
+              >
+                <Group gap="sm" w={170} wrap="nowrap">
+                  <Switch
+                    aria-label={`${t(`days.${hours.day}`)}: ${t('scheduling.open')}`}
+                    {...form.getInputProps(`weeklyHours.${index}.isOpen`, { type: 'checkbox' })}
+                  />
+                  <Text fw={500} size="sm">
+                    {t(`days.${hours.day}`)}
+                  </Text>
+                </Group>
+                {hours.isOpen ? (
+                  <Group gap="xs" wrap="nowrap">
+                    <TimeInput aria-label={t('scheduling.opensAt')} w={110} {...form.getInputProps(`weeklyHours.${index}.opensAt`)} />
+                    <Text c="dimmed">–</Text>
+                    <TimeInput aria-label={t('scheduling.closesAt')} w={110} {...form.getInputProps(`weeklyHours.${index}.closesAt`)} />
+                  </Group>
+                ) : (
+                  <Text size="sm" c="dimmed" w={244}>
+                    {t('scheduling.closed')}
+                  </Text>
+                )}
+                <HoursBar open={hours.isOpen} from={hours.opensAt} to={hours.closesAt} />
+              </Group>
+            ))}
+          </Stack>
+        </SectionCard>
 
-        <Card withBorder>
-          <Title order={4} mb="sm">
-            {t('scheduling.slots')}
-          </Title>
+        <SectionCard title={t('scheduling.slots')} icon={<IconCalendarTime size={18} />}>
           <Grid>
             <Grid.Col span={{ base: 12, sm: 4 }}>
               {number('slotIntervalMinutes', t('scheduling.slotInterval'), { description: t('scheduling.slotIntervalHint'), min: 5, step: 15 })}
@@ -113,12 +114,9 @@ function SettingsForm({ initial }: { initial: SchedulingSettings }) {
               {number('customerChangeCutoffMinutes', t('scheduling.cutoff'), { description: t('scheduling.cutoffHint'), max: 2880, step: 30 })}
             </Grid.Col>
           </Grid>
-        </Card>
+        </SectionCard>
 
-        <Card withBorder>
-          <Title order={4} mb="sm">
-            {t('scheduling.travel')}
-          </Title>
+        <SectionCard title={t('scheduling.travel')} icon={<IconRoute size={18} />}>
           <Grid>
             <Grid.Col span={{ base: 12, sm: 4 }}>{number('bufferMinutes', t('scheduling.buffer'))}</Grid.Col>
             <Grid.Col span={{ base: 12, sm: 4 }}>{number('averageSpeedKmh', t('scheduling.speed'), { min: 1, decimalScale: 1 })}</Grid.Col>
@@ -135,16 +133,9 @@ function SettingsForm({ initial }: { initial: SchedulingSettings }) {
               {number('maximumTravelMinutes', t('scheduling.maxTravel'), { description: t('scheduling.maxTravelHint') })}
             </Grid.Col>
           </Grid>
-        </Card>
+        </SectionCard>
 
-        <Group justify="flex-end">
-          <Button variant="default" onClick={() => form.reset()} disabled={!form.isDirty()}>
-            {t('common.cancel')}
-          </Button>
-          <Button type="submit" loading={save.isPending}>
-            {t('common.save')}
-          </Button>
-        </Group>
+        <SaveBar dirty={form.isDirty()} saving={save.isPending} onReset={() => form.reset()} />
       </Stack>
     </form>
   );
@@ -166,19 +157,19 @@ function Closures() {
   });
 
   return (
-    <Card withBorder>
-      <Group justify="space-between" mb="sm">
-        <Title order={4}>{t('scheduling.closures')}</Title>
-        <Button size="xs" leftSection={<IconPlus size={14} />} onClick={() => setAdding(true)}>
+    <SectionCard
+      title={t('scheduling.closures')}
+      icon={<IconCalendarOff size={18} />}
+      actions={
+        <Button size="xs" variant="light" leftSection={<IconPlus size={14} />} onClick={() => setAdding(true)}>
           {t('scheduling.addClosure')}
         </Button>
-      </Group>
+      }
+    >
       <QueryState query={closures}>
         {(data) =>
           data.length === 0 ? (
-            <Text c="dimmed" size="sm">
-              {t('scheduling.noClosures')}
-            </Text>
+            <EmptyState compact icon={<IconCalendarOff size={20} />} title={t('scheduling.noClosures')} />
           ) : (
             <Stack gap="xs">
               {data.map((closure) => (
@@ -207,7 +198,7 @@ function Closures() {
         }
       </QueryState>
       {adding && <ClosureForm onClose={() => setAdding(false)} />}
-    </Card>
+    </SectionCard>
   );
 }
 
@@ -279,14 +270,8 @@ function VisitRulesForm({ initial }: { initial: ServiceSettings }) {
   );
 
   return (
-    <Card withBorder>
+    <SectionCard title={t('visitRules.title')} description={t('visitRules.hint')} icon={<IconShieldCheck size={18} />}>
       <form onSubmit={form.onSubmit((values) => save.mutate(values))}>
-        <Title order={4} mb="xs">
-          {t('visitRules.title')}
-        </Title>
-        <Text size="sm" c="dimmed" mb="sm">
-          {t('visitRules.hint')}
-        </Text>
         <Stack gap="xs">
           {number('arrivalRadiusMeters', t('visitRules.radius'), { min: 20, max: 2000, step: 10 })}
           {number('maxGpsAccuracyMeters', t('visitRules.accuracy'), { min: 5, max: 500 })}
@@ -307,6 +292,62 @@ function VisitRulesForm({ initial }: { initial: ServiceSettings }) {
           </Group>
         </Stack>
       </form>
+    </SectionCard>
+  );
+}
+
+const minutesOf = (time: string) => {
+  const [h, m] = time.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+};
+
+/** The open hours of a day on a 24-hour track (a picture of the times next to it). */
+function HoursBar({ open, from, to }: { open: boolean; from: string; to: string }) {
+  const start = minutesOf(from);
+  const end = minutesOf(to) <= start ? 24 * 60 : minutesOf(to);
+  return (
+    <Box
+      aria-hidden
+      style={{ flex: '1 1 160px', minWidth: 120, height: 8, borderRadius: 8, background: 'var(--app-surface-muted)', position: 'relative', overflow: 'hidden' }}
+    >
+      {open && (
+        <Box
+          style={{
+            position: 'absolute',
+            insetBlock: 0,
+            insetInlineStart: `${(start / 1440) * 100}%`,
+            width: `${((end - start) / 1440) * 100}%`,
+            borderRadius: 8,
+            background: 'var(--mantine-primary-color-filled)',
+          }}
+        />
+      )}
+    </Box>
+  );
+}
+
+/** Save / discard, stuck to the bottom of the screen while there are unsaved changes. */
+function SaveBar({ dirty, saving, onReset }: { dirty: boolean; saving: boolean; onReset: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Card
+      padding="sm"
+      shadow={dirty ? 'lg' : 'xs'}
+      style={dirty ? { position: 'sticky', bottom: 16, zIndex: 5, borderColor: 'var(--mantine-primary-color-light-color)' } : undefined}
+    >
+      <Group justify="space-between">
+        <Text size="sm" c={dirty ? undefined : 'dimmed'} fw={dirty ? 600 : 400}>
+          {dirty ? t('common.unsavedChanges') : t('common.allSaved')}
+        </Text>
+        <Group gap="xs">
+          <Button variant="default" onClick={onReset} disabled={!dirty}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" loading={saving} disabled={!dirty}>
+            {t('common.save')}
+          </Button>
+        </Group>
+      </Group>
     </Card>
   );
 }

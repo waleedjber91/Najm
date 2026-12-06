@@ -46,6 +46,8 @@ const en = {
     contact: 'Contact Us',
   },
   common: {
+    unsavedChanges: 'You have unsaved changes',
+    allSaved: 'All changes saved',
     add: 'Add',
     edit: 'Edit',
     save: 'Save',
@@ -227,6 +229,8 @@ const en = {
     back: 'All employees',
   },
   scheduling: {
+    subtitle: 'Opening hours, booking rules and travel assumptions used to offer times, plus closures and visit rules.',
+    closed: 'Closed',
     hours: 'Operating hours',
     day: 'Day',
     open: 'Open',
@@ -256,6 +260,14 @@ const en = {
     deleteClosureConfirm: 'Delete this closure?',
   },
   availability: {
+    service: 'Vehicle and service',
+    needed: 'Choose a location on the map, a vehicle category and a package.',
+    slotCount: 'Slots',
+    duration: 'Duration',
+    price: 'Price',
+    morning: 'Morning',
+    afternoon: 'Afternoon',
+    evening: 'Evening',
     title: 'Check availability',
     hint: 'See the slots a customer would be offered for a location and service.',
     location: 'Location',
@@ -544,6 +556,10 @@ const en = {
     branding: 'Branding',
   },
   attendance: {
+    subtitle: 'Every shift of the day. Record who came, and adjust a record with a reason.',
+    previousDay: 'Previous day',
+    nextDay: 'Next day',
+    noShifts: 'No shifts on this day.',
     title: 'Attendance',
     date: 'Date',
     employee: 'Employee',
