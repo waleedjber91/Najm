@@ -1,0 +1,76 @@
+/* Dispatch board: one column (lane) per employee, scrolling sideways; stacked on phones. */
+.board {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(250px, 1fr);
+  gap: var(--mantine-spacing-sm);
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x proximity;
+}
+
+@media (max-width: 48em) {
+  .board {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    overflow-x: visible;
+  }
+}
+
+.lane {
+  background-color: var(--app-surface-muted);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  padding: var(--mantine-spacing-xs);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.laneAttention {
+  border-color: var(--mantine-color-orange-light-color);
+  border-style: dashed;
+}
+
+.visit {
+  display: block;
+  position: relative;
+  text-decoration: none;
+  color: inherit;
+  background-color: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-sm);
+  padding: 8px 10px;
+  padding-inline-start: 13px;
+  overflow: hidden;
+}
+
+.visit:hover {
+  border-color: var(--mantine-color-default-border);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.visit:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
+/* The status colour as an edge on the start side. */
+.visit::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 4px;
+  background-color: var(--visit-color);
+}
+
+.visitActive {
+  background-color: color-mix(in srgb, var(--visit-color) 8%, var(--app-surface));
+}
+
+.legendDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}

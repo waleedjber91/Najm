@@ -9,3 +9,13 @@ body {
 .tabular {
   font-variant-numeric: tabular-nums;
 }
+
+/* A clickable row (links in lists): hover tint and a visible keyboard focus ring. */
+.hoverable:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+.hoverable:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 1px;
+}
