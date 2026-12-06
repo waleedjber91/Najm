@@ -44,7 +44,10 @@ const round = (value: number) => Math.round(value * 1e6) / 1e6;
 export function BaseMap({ children, height = 480 }: { children?: ReactNode; height?: number | string }) {
   // Leaflet does not support RTL layout; keep the map itself LTR.
   return (
-    <div dir="ltr" style={{ height, isolation: 'isolate', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--app-border)' }}>
+    <div
+      dir="ltr"
+      style={{ height, isolation: 'isolate', borderRadius: 8, overflow: 'hidden', border: '1px solid var(--app-border)' }}
+    >
       <MapContainer center={mapDefaults.center} zoom={mapDefaults.zoom} style={{ height: '100%', width: '100%' }}>
         <TileLayer url={tiles.url} attribution={tiles.attribution} />
         {children}
@@ -53,21 +56,60 @@ export function BaseMap({ children, height = 480 }: { children?: ReactNode; heig
   );
 }
 
-/** Other areas, drawn grey for context. */
-export function AreaShapes({ areas, label }: { areas: ServiceArea[]; label: (a: ServiceArea) => string }) {
+/**
+ * Areas on the map: active green, inactive grey dashed. With `selectedId` that area is drawn in `selectedColor` on
+ * top; with `onSelect` clicking an area selects it.
+ */
+export function AreaShapes({
+  areas,
+  label,
+  selectedId,
+  selectedColor = '#0b72f2',
+  onSelect,
+}: {
+  areas: ServiceArea[];
+  label: (a: ServiceArea) => string;
+  selectedId?: string | null;
+  selectedColor?: string;
+  onSelect?: (a: ServiceArea) => void;
+}) {
+  // The selected area last, so it is drawn above overlapping ones.
+  const ordered = [...areas].sort((a, b) => Number(a.id === selectedId) - Number(b.id === selectedId));
   return (
     <>
-      {areas.map((area) => (
-        <Polygon
-          key={area.id}
-          positions={area.boundary.map(toLatLng)}
-          pathOptions={{ color: area.isActive ? '#2f9e44' : '#868e96', weight: 2, fillOpacity: 0.15, dashArray: area.isActive ? undefined : '6' }}
-        >
-          <Tooltip sticky>{label(area)}</Tooltip>
-        </Polygon>
-      ))}
+      {ordered.map((area) => {
+        const selected = area.id === selectedId;
+        return (
+          <Polygon
+            key={`${area.id}-${selected}`}
+            positions={area.boundary.map(toLatLng)}
+            pathOptions={{
+              color: selected ? selectedColor : area.isActive ? '#2f9e44' : '#868e96',
+              weight: selected ? 3 : 2,
+              fillOpacity: selected ? 0.28 : 0.15,
+              dashArray: area.isActive || selected ? undefined : '6',
+            }}
+            eventHandlers={onSelect ? { click: () => onSelect(area) } : undefined}
+          >
+            <Tooltip sticky>{label(area)}</Tooltip>
+          </Polygon>
+        );
+      })}
     </>
   );
+}
+
+/** Moves the view to the given points whenever `focusKey` changes (e.g. the selected area). */
+export function FocusOn({ points, focusKey }: { points: GeoPoint[]; focusKey: string }) {
+  const map = useMap();
+  useEffect(() => {
+    if (points.length > 0) {
+      map.flyToBounds(L.latLngBounds(points.map(toLatLng)).pad(0.15), { maxZoom: 15, duration: 0.5 });
+    }
+    // Only when the key changes, not on every render's new points array.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusKey, map]);
+  return null;
 }
 
 /** Click to add a corner, drag corners to adjust. */
